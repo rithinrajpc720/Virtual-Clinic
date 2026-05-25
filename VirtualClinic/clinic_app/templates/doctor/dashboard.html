@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Doctor Dashboard - Virtual Clinic{% endblock %}
+{% block content %}
+<h1 class="page-header"><i class="bi bi-clipboard2-pulse me-2"></i>Dr. {{ doctor.doctor_name }}</h1>
+
+<!-- Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="vc-stat-card">
+            <div class="stat-number">{{ total_appointments }}</div>
+            <div class="stat-label">Total Appointments</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="vc-stat-card">
+            <div class="stat-number">{{ completed_count }}</div>
+            <div class="stat-label">Completed</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="vc-stat-card">
+            <div class="stat-number" style="color:var(--badge-success)">₹{{ total_earnings }}</div>
+            <div class="stat-label">Total Earnings</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="vc-stat-card">
+            <div class="stat-number">{{ avg_rating }}<small style="font-size:0.9rem">★</small></div>
+            <div class="stat-label">Avg Rating</div>
+        </div>
+    </div>
+</div>
+
+
+<div class="row g-4 mb-4">
+    <!-- Today's Appointments -->
+    <div class="col-md-7">
+        <div class="vc-card h-100">
+            <h5 class="section-title"><i class="bi bi-calendar-day me-2"></i>Today's Appointments</h5>
+            {% if todays_appointments %}
+            <div class="table-responsive">
+                <table class="vc-table">
+                    <thead><tr><th>Patient</th><th>Time</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody>
+                    {% for appt in todays_appointments %}
+                    <tr>
+                        <td><strong>{{ appt.patient.user.get_full_name|default:appt.patient.user.username }}</strong></td>
+                        <td>{{ appt.schedule.start_time|time:"H:i" }} - {{ appt.schedule.end_time|time:"H:i" }}</td>
+                        <td><span class="badge-status badge-{{ appt.status|lower }}">{{ appt.get_status_display }}</span></td>
+                        <td>
+                            {% if appt.status == 'PENDING' %}
+                            <form method="post" action="{% url 'update_appointment_status' appt.appointment_id %}" class="d-inline">
+                                {% csrf_token %}<input type="hidden" name="status" value="CONFIRMED">
+                                <button class="btn btn-vc-success btn-sm" title="Confirm"><i class="bi bi-check-lg"></i></button>
+                            </form>
+                            {% endif %}
+                            {% if appt.status == 'CONFIRMED' %}
+                            <form method="post" action="{% url 'update_appointment_status' appt.appointment_id %}" class="d-inline">
+                                {% csrf_token %}<input type="hidden" name="status" value="COMPLETED">
+                                <button class="btn btn-vc-primary btn-sm" title="Complete"><i class="bi bi-check-all"></i></button>
+                            </form>
+                            {% endif %}
+                            {% if appt.status == 'PENDING' or appt.status == 'CONFIRMED' %}
+                            <form method="post" action="{% url 'update_appointment_status' appt.appointment_id %}" class="d-inline">
+                                {% csrf_token %}<input type="hidden" name="status" value="CANCELLED">
+                                <button class="btn btn-vc-danger btn-sm" title="Cancel"><i class="bi bi-x-lg"></i></button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted-vc text-center mt-3"><i class="bi bi-calendar-x me-1"></i>No appointments today</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Pending Queue -->
+    <div class="col-md-5">
+        <div class="vc-card h-100">
+            <h5 class="section-title"><i class="bi bi-clock-history me-2"></i>Pending Queue</h5>
+            {% for appt in pending_appointments %}
+            <div class="d-flex justify-content-between align-items-center p-2 mb-2 rounded" style="background:var(--bg-primary);border:1px solid var(--border-color)">
+                <div>
+                    <strong style="font-size:0.9rem">{{ appt.patient.user.get_full_name|default:appt.patient.user.username }}</strong>
+                    <br><small class="text-muted-vc">{{ appt.appointment_date|date:"M d, Y" }}</small>
+                </div>
+                <span class="badge-status badge-pending">Pending</span>
+            </div>
+            {% empty %}
+            <p class="text-muted-vc text-center">No pending appointments</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+
+<!-- Schedule Management & Reviews -->
+<div class="row g-4">
+    <!-- Add Schedule -->
+    <div class="col-md-6">
+        <div class="vc-card">
+            <h5 class="section-title"><i class="bi bi-calendar-plus me-2"></i>Add Schedule Slot</h5>
+            <form method="post" action="{% url 'manage_schedule' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_schedule">
+                <div class="mb-3">
+                    <label class="form-label">Date</label>
+                    <input type="date" class="form-control" name="available_date" required>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label">Start Time</label>
+                        <input type="time" class="form-control" name="start_time" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label">End Time</label>
+                        <input type="time" class="form-control" name="end_time" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-vc-primary w-100"><i class="bi bi-plus-circle me-1"></i>Add Slot</button>
+            </form>
+
+            {% if upcoming_schedules %}
+            <hr style="border-color:var(--border-color)" class="my-3">
+            <h6 class="section-title" style="font-size:0.95rem"><i class="bi bi-list-check me-2"></i>Upcoming Slots</h6>
+            {% for sched in upcoming_schedules %}
+            <div class="d-flex justify-content-between align-items-center p-2 mb-2 rounded" style="background:var(--bg-primary);border:1px solid var(--border-color)">
+                <span style="font-size:0.85rem"><strong>{{ sched.available_date|date:"M d" }}</strong> &bull; {{ sched.start_time|time:"H:i" }}-{{ sched.end_time|time:"H:i" }}</span>
+                <form method="post" action="{% url 'manage_schedule' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="delete_schedule">
+                    <input type="hidden" name="schedule_id" value="{{ sched.schedule_id }}">
+                    <button type="submit" class="btn btn-sm btn-vc-danger" style="padding:0.2rem 0.5rem"><i class="bi bi-trash3"></i></button>
+                </form>
+            </div>
+            {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Reviews -->
+    <div class="col-md-6">
+        <div class="vc-card">
+            <h5 class="section-title"><i class="bi bi-star me-2"></i>Recent Reviews</h5>
+            {% for review in reviews %}
+            <div class="p-3 mb-2 rounded" style="border:1px solid var(--border-color);background:var(--bg-primary)">
+                <div class="d-flex justify-content-between mb-1">
+                    <strong style="font-size:0.9rem">{{ review.patient.user.get_full_name|default:review.patient.user.username }}</strong>
+                    <span style="color:#FBBF24">{% for i in "12345" %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
+                </div>
+                <p class="mb-0 text-muted-vc" style="font-size:0.85rem">{{ review.review_text }}</p>
+            </div>
+            {% empty %}
+            <p class="text-muted-vc text-center">No reviews yet</p>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

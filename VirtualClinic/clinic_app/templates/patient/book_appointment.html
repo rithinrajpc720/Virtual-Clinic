@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Book Appointment - Virtual Clinic{% endblock %}
+{% block content %}
+<h1 class="page-header"><i class="bi bi-calendar-plus me-2"></i>Book an Appointment</h1>
+
+<!-- Specialization Filter -->
+<div class="vc-card mb-4">
+    <h5 class="section-title"><i class="bi bi-search me-2"></i>Find by Specialization</h5>
+    <div class="row g-2 align-items-end">
+        <div class="col-md-8">
+            <input type="text" class="form-control" id="specSearch" placeholder="Search specialization (e.g., Cardiology, Neurology...)"
+                   value="{{ selected_specialization }}">
+        </div>
+        <div class="col-md-4">
+            <button class="btn btn-vc-primary w-100" id="searchBtn">
+                <i class="bi bi-funnel me-1"></i>Filter
+            </button>
+        </div>
+    </div>
+    <!-- Specialty Chips -->
+    <div class="mt-3 d-flex flex-wrap gap-2" id="specChips">
+        {% for spec in all_specializations %}
+        <a href="?specialization={{ spec }}" 
+           class="badge rounded-pill px-3 py-2 text-decoration-none {% if selected_specialization == spec %}active-chip{% endif %}"
+           style="border:1px solid var(--accent-primary);color:var(--accent-primary);font-size:0.8rem;transition:all 0.3s">
+            {{ spec }}
+        </a>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Available Slots -->
+<div class="vc-card">
+    <h5 class="section-title"><i class="bi bi-clock me-2"></i>Available Time Slots</h5>
+    {% if available_schedules %}
+    <div class="row g-3">
+        {% for schedule in available_schedules %}
+        <div class="col-md-6 col-lg-4 schedule-card" data-spec="{{ schedule.doctor.specialization|lower }}">
+            <div class="p-3 rounded h-100" style="border:1px solid var(--border-color);background:var(--bg-primary)">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <strong>Dr. {{ schedule.doctor.doctor_name }}</strong>
+                        <br><small class="text-muted-vc">{{ schedule.doctor.specialization }}</small>
+                    </div>
+                    <span class="badge rounded-pill" style="background:var(--accent-primary);color:#fff;font-size:0.7rem">
+                        ₹{{ schedule.doctor.consultation_fee }}
+                    </span>
+                </div>
+                <div class="mb-3">
+                    <span class="slot-available">
+                        <i class="bi bi-calendar3 me-1"></i>{{ schedule.available_date|date:"M d, Y" }}
+                        <br><small>{{ schedule.start_time|time:"H:i" }} - {{ schedule.end_time|time:"H:i" }}</small>
+                    </span>
+                </div>
+                <!-- Booking Button triggers modal -->
+                <button class="btn btn-vc-primary btn-sm w-100" data-bs-toggle="modal" 
+                        data-bs-target="#bookModal{{ schedule.schedule_id }}">
+                    <i class="bi bi-check-circle me-1"></i>Book This Slot
+                </button>
+            </div>
+        </div>
+
+        <!-- Confirmation Modal -->
+        <div class="modal fade" id="bookModal{{ schedule.schedule_id }}" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="bi bi-calendar-check me-2"></i>Confirm Booking</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p><strong>Doctor:</strong> Dr. {{ schedule.doctor.doctor_name }}</p>
+                        <p><strong>Specialization:</strong> {{ schedule.doctor.specialization }}</p>
+                        <p><strong>Date:</strong> {{ schedule.available_date|date:"M d, Y" }}</p>
+                        <p><strong>Time:</strong> {{ schedule.start_time|time:"H:i" }} - {{ schedule.end_time|time:"H:i" }}</p>
+                        <p><strong>Fee:</strong> ₹{{ schedule.doctor.consultation_fee }}</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <form method="post" action="{% url 'book_appointment' %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="schedule_id" value="{{ schedule.schedule_id }}">
+                            <button type="submit" class="btn btn-vc-success">
+                                <i class="bi bi-check-lg me-1"></i>Confirm
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="text-muted-vc text-center mt-3">
+        <i class="bi bi-calendar-x me-1"></i>No available slots found.
+        {% if selected_specialization %}Try a different specialization.{% endif %}
+    </p>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Client-side search filter
+document.getElementById('searchBtn').addEventListener('click', function() {
+    const query = document.getElementById('specSearch').value.trim();
+    if (query) {
+        window.location.href = '?specialization=' + encodeURIComponent(query);
+    } else {
+        window.location.href = '{% url "book_appointment" %}';
+    }
+});
+document.getElementById('specSearch').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') document.getElementById('searchBtn').click();
+});
+</script>
+{% endblock %}

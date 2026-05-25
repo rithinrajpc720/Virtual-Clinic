@@ -1,0 +1,501 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Virtual Clinic{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script>
+        /* Persistent Theme State - Prevents flash of wrong theme */
+        (function() {
+            const saved = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            const theme = saved || (prefersDark ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
+</head>
+<body>
+<style>
+
+/* ===== DESIGN TOKEN SYSTEM ===== */
+:root, [data-theme="light"] {
+    --bg-primary: #FAFAFA;
+    --bg-card: #FFFFFF;
+    --text-primary: #1E293B;
+    --text-secondary: #64748B;
+    --accent-primary: #0EA5E9;
+    --accent-hover: #0284C7;
+    --border-color: rgba(0, 0, 0, 0.05);
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
+    --shadow-lg: 0 10px 25px rgba(0,0,0,0.12);
+    --nav-bg: rgba(255, 255, 255, 0.75);
+    --badge-success: #10B981;
+    --badge-warning: #F59E0B;
+    --badge-danger: #EF4444;
+    --badge-info: #06B6D4;
+    --input-bg: #FFFFFF;
+    --input-border: #E2E8F0;
+}
+[data-theme="dark"] {
+    --bg-primary: #0F172A;
+    --bg-card: #1E293B;
+    --text-primary: #E2E8F0;
+    --text-secondary: #94A3B8;
+    --accent-primary: #38BDF8;
+    --accent-hover: #7DD3FC;
+    --border-color: rgba(255, 255, 255, 0.1);
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
+    --shadow-lg: 0 10px 25px rgba(0,0,0,0.5);
+    --nav-bg: rgba(15, 23, 42, 0.8);
+    --badge-success: #34D399;
+    --badge-warning: #FBBF24;
+    --badge-danger: #F87171;
+    --badge-info: #22D3EE;
+    --input-bg: #334155;
+    --input-border: #475569;
+}
+
+/* ===== GLOBAL RESET & BODY ===== */
+* { transition: background-color 0.3s ease, color 0.2s ease, border-color 0.3s ease; }
+body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+}
+
+/* ===== GLASSMORPHISM NAVBAR ===== */
+.navbar-glass {
+    background: var(--nav-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-color);
+    box-shadow: var(--shadow-sm);
+    position: sticky;
+    top: 0;
+    z-index: 1050;
+}
+.navbar-glass .navbar-brand {
+    font-weight: 700;
+    color: var(--accent-primary);
+    font-size: 1.3rem;
+}
+.navbar-glass .nav-link {
+    color: var(--text-primary);
+    font-weight: 500;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    transition: all 0.3s ease-in-out;
+}
+.navbar-glass .nav-link:hover {
+    background: var(--border-color);
+    color: var(--accent-primary);
+}
+
+/* ===== THEME TOGGLE BUTTON ===== */
+.theme-toggle {
+    background: var(--border-color);
+    border: 1px solid var(--border-color);
+    border-radius: 50%;
+    width: 40px; height: 40px;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s ease-in-out;
+    color: var(--text-primary);
+    font-size: 1.1rem;
+}
+.theme-toggle:hover {
+    transform: scale(1.1);
+    box-shadow: var(--shadow-md);
+    background: var(--accent-primary);
+    color: #fff;
+}
+
+/* ===== CARDS & CONTAINERS ===== */
+.vc-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 1.5rem;
+    box-shadow: var(--shadow-sm);
+    transition: all 0.3s ease-in-out;
+}
+.vc-card:hover {
+    transform: scale(1.02);
+    box-shadow: var(--shadow-lg);
+}
+.vc-stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+    padding: 1.5rem;
+    text-align: center;
+    box-shadow: var(--shadow-sm);
+    transition: all 0.3s ease-in-out;
+}
+.vc-stat-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-lg);
+}
+.vc-stat-card .stat-number {
+    font-size: 2.2rem;
+    font-weight: 800;
+    color: var(--accent-primary);
+}
+.vc-stat-card .stat-label {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-top: 0.25rem;
+}
+
+/* ===== FORM CONTROLS ===== */
+.form-control, .form-select {
+    background-color: var(--input-bg);
+    border: 1px solid var(--input-border);
+    color: var(--text-primary);
+    border-radius: 10px;
+    padding: 0.65rem 1rem;
+    transition: all 0.3s ease-in-out;
+}
+.form-control:focus, .form-select:focus {
+    background-color: var(--input-bg);
+    border-color: var(--accent-primary);
+    color: var(--text-primary);
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
+}
+.form-label {
+    font-weight: 600;
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    margin-bottom: 0.4rem;
+}
+
+/* ===== BUTTONS ===== */
+.btn-vc-primary {
+    background: var(--accent-primary);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 0.6rem 1.5rem;
+    font-weight: 600;
+    transition: all 0.3s ease-in-out;
+}
+.btn-vc-primary:hover {
+    background: var(--accent-hover);
+    color: #fff;
+    transform: scale(1.02);
+    box-shadow: 0 10px 20px rgba(14, 165, 233, 0.25);
+}
+.btn-vc-danger {
+    background: var(--badge-danger);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 0.6rem 1.5rem;
+    font-weight: 600;
+    transition: all 0.3s ease-in-out;
+}
+.btn-vc-danger:hover {
+    background: #DC2626;
+    color: #fff;
+    transform: scale(1.02);
+}
+.btn-vc-success {
+    background: var(--badge-success);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 0.6rem 1.5rem;
+    font-weight: 600;
+    transition: all 0.3s ease-in-out;
+}
+.btn-vc-success:hover {
+    background: #059669;
+    color: #fff;
+    transform: scale(1.02);
+}
+
+/* ===== STATUS BADGES ===== */
+.badge-status {
+    padding: 0.35rem 0.85rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+.badge-pending { background: rgba(245, 158, 11, 0.15); color: var(--badge-warning); }
+.badge-confirmed { background: rgba(6, 182, 212, 0.15); color: var(--badge-info); }
+.badge-completed { background: rgba(16, 185, 129, 0.15); color: var(--badge-success); }
+.badge-cancelled { background: rgba(239, 68, 68, 0.15); color: var(--badge-danger); }
+.badge-approved { background: rgba(16, 185, 129, 0.15); color: var(--badge-success); }
+.badge-rejected { background: rgba(239, 68, 68, 0.15); color: var(--badge-danger); }
+
+/* ===== TIME SLOT BADGES ===== */
+.slot-available {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--accent-primary);
+    border-radius: 12px;
+    color: var(--accent-primary);
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease-in-out;
+    margin: 0.25rem;
+}
+.slot-available:hover {
+    background: var(--accent-primary);
+    color: #fff;
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
+}
+.slot-booked {
+    display: inline-block;
+    padding: 0.5rem 1rem;
+    border: 2px solid var(--badge-danger);
+    border-radius: 12px;
+    color: var(--badge-danger);
+    font-weight: 600;
+    text-decoration: line-through;
+    opacity: 0.6;
+    margin: 0.25rem;
+    cursor: not-allowed;
+}
+
+/* ===== TIMELINE (EHR) ===== */
+.ehr-timeline {
+    position: relative;
+    padding-left: 2rem;
+}
+.ehr-timeline::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    top: 0; bottom: 0;
+    width: 3px;
+    background: linear-gradient(to bottom, var(--accent-primary), transparent);
+    border-radius: 3px;
+}
+.ehr-timeline-item {
+    position: relative;
+    margin-bottom: 1.5rem;
+    padding: 1.25rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    transition: all 0.3s ease-in-out;
+}
+.ehr-timeline-item::before {
+    content: '';
+    position: absolute;
+    left: -1.65rem;
+    top: 1.5rem;
+    width: 12px; height: 12px;
+    background: var(--accent-primary);
+    border-radius: 50%;
+    border: 3px solid var(--bg-primary);
+}
+.ehr-timeline-item:hover {
+    transform: scale(1.01);
+    box-shadow: var(--shadow-md);
+}
+
+/* ===== ANIMATIONS ===== */
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(15px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+.animate-in {
+    animation: fadeInUp 0.5s ease-out forwards;
+}
+.skeleton-loader {
+    background: linear-gradient(90deg, var(--border-color) 25%, var(--bg-card) 50%, var(--border-color) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: 8px;
+    height: 1rem;
+    margin-bottom: 0.5rem;
+}
+
+/* ===== STAR RATING ===== */
+.star-rating { display: inline-flex; flex-direction: row-reverse; gap: 2px; }
+.star-rating input { display: none; }
+.star-rating label {
+    font-size: 1.5rem;
+    color: var(--input-border);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.star-rating input:checked ~ label,
+.star-rating label:hover,
+.star-rating label:hover ~ label {
+    color: #FBBF24;
+    transform: scale(1.1);
+}
+
+/* ===== TABLES ===== */
+.vc-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+.vc-table thead th {
+    background: var(--border-color);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 0.85rem 1rem;
+    border: none;
+}
+.vc-table tbody td {
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+    vertical-align: middle;
+}
+.vc-table tbody tr:hover {
+    background: var(--border-color);
+}
+
+/* ===== MODAL OVERRIDES ===== */
+.modal-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 16px;
+}
+.modal-header { border-bottom: 1px solid var(--border-color); }
+.modal-footer { border-top: 1px solid var(--border-color); }
+
+/* ===== ALERTS ===== */
+.vc-alert {
+    border-radius: 12px;
+    border: none;
+    padding: 0.85rem 1.25rem;
+    font-weight: 500;
+    animation: fadeInUp 0.3s ease-out;
+}
+
+/* ===== MISC ===== */
+.text-muted-vc { color: var(--text-secondary); }
+.page-header {
+    font-size: 1.75rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 1.5rem;
+}
+.section-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 1rem;
+}
+</style>
+
+
+<!-- ===== NAVBAR ===== -->
+<nav class="navbar navbar-expand-lg navbar-glass">
+    <div class="container">
+        <a class="navbar-brand" href="{% url 'home' %}">
+            <i class="bi bi-heart-pulse me-2"></i>Virtual Clinic
+        </a>
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navContent">
+            <i class="bi bi-list" style="font-size:1.5rem;color:var(--text-primary)"></i>
+        </button>
+        <div class="collapse navbar-collapse" id="navContent">
+            <ul class="navbar-nav ms-auto align-items-center gap-1">
+                {% if user.is_authenticated %}
+                    {% if user.role == 'ADMIN' %}
+                        <li class="nav-item"><a class="nav-link" href="{% url 'admin_dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+                    {% elif user.role == 'DOCTOR' %}
+                        <li class="nav-item"><a class="nav-link" href="{% url 'doctor_dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{% url 'ehr_management' %}"><i class="bi bi-file-medical me-1"></i>EHR</a></li>
+                    {% elif user.role == 'PATIENT' %}
+                        <li class="nav-item"><a class="nav-link" href="{% url 'patient_dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{% url 'book_appointment' %}"><i class="bi bi-calendar-plus me-1"></i>Book</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{% url 'ehr_vault' %}"><i class="bi bi-shield-lock me-1"></i>EHR Vault</a></li>
+                    {% endif %}
+                    <li class="nav-item">
+                        <a class="nav-link text-danger" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right me-1"></i>Logout</a>
+                    </li>
+                {% else %}
+                    <li class="nav-item"><a class="nav-link" href="{% url 'login' %}"><i class="bi bi-box-arrow-in-right me-1"></i>Login</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'register_patient' %}"><i class="bi bi-person-plus me-1"></i>Register</a></li>
+                {% endif %}
+                <li class="nav-item ms-2">
+                    <button class="theme-toggle" id="themeToggle" title="Toggle theme">
+                        <i class="bi bi-moon-fill" id="themeIcon"></i>
+                    </button>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>
+
+
+<!-- ===== MESSAGES ===== -->
+<div class="container mt-3">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert vc-alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                {% if message.tags == 'success' %}<i class="bi bi-check-circle me-2"></i>
+                {% elif message.tags == 'error' %}<i class="bi bi-exclamation-circle me-2"></i>
+                {% elif message.tags == 'warning' %}<i class="bi bi-exclamation-triangle me-2"></i>
+                {% else %}<i class="bi bi-info-circle me-2"></i>{% endif %}
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+</div>
+
+<!-- ===== MAIN CONTENT ===== -->
+<main class="container py-4 animate-in">
+    {% block content %}{% endblock %}
+</main>
+
+<!-- ===== FOOTER ===== -->
+<footer class="text-center py-3 mt-auto" style="color:var(--text-secondary);font-size:0.85rem;">
+    <p class="mb-0">&copy; 2026 Virtual Clinic &mdash; Healthcare Information System</p>
+</footer>
+
+<!-- ===== SCRIPTS ===== -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Theme Toggle Logic
+    const toggle = document.getElementById('themeToggle');
+    const icon = document.getElementById('themeIcon');
+    function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        localStorage.setItem('theme', theme);
+        icon.className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
+    }
+    // Initialize icon state
+    const currentTheme = document.documentElement.getAttribute('data-theme');
+    icon.className = currentTheme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
+    toggle.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+    });
+
+    // Auto-dismiss alerts after 5 seconds
+    setTimeout(() => {
+        document.querySelectorAll('.alert').forEach(el => {
+            const bsAlert = bootstrap.Alert.getOrCreateInstance(el);
+            bsAlert.close();
+        });
+    }, 5000);
+</script>
+{% block extra_js %}{% endblock %}
+</body>
+</html>

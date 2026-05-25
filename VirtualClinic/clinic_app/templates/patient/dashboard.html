@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Patient Dashboard - Virtual Clinic{% endblock %}
+{% block content %}
+<h1 class="page-header"><i class="bi bi-person-heart me-2"></i>Welcome, {{ patient.user.get_full_name|default:patient.user.username }}</h1>
+
+<!-- Quick Stats -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <div class="vc-stat-card">
+            <div class="stat-number">{{ upcoming_appointments.count }}</div>
+            <div class="stat-label">Upcoming</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="vc-stat-card">
+            <div class="stat-number">{{ completed_count }}</div>
+            <div class="stat-label">Completed</div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="{% url 'book_appointment' %}" class="text-decoration-none">
+            <div class="vc-stat-card">
+                <div class="stat-number"><i class="bi bi-calendar-plus"></i></div>
+                <div class="stat-label">Book Now</div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-md-3">
+        <a href="{% url 'ehr_vault' %}" class="text-decoration-none">
+            <div class="vc-stat-card">
+                <div class="stat-number"><i class="bi bi-shield-lock"></i></div>
+                <div class="stat-label">EHR Vault</div>
+            </div>
+        </a>
+    </div>
+</div>
+
+
+<!-- Appointments & Actions -->
+<div class="row g-4 mb-4">
+    <!-- Appointments List -->
+    <div class="col-md-8">
+        <div class="vc-card">
+            <h5 class="section-title"><i class="bi bi-calendar-check me-2"></i>My Appointments</h5>
+            {% if appointments %}
+            <div class="table-responsive">
+                <table class="vc-table">
+                    <thead><tr><th>Doctor</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+                    <tbody>
+                    {% for appt in appointments %}
+                    <tr>
+                        <td>
+                            <strong>Dr. {{ appt.doctor.doctor_name }}</strong>
+                            <br><small class="text-muted-vc">{{ appt.doctor.specialization }}</small>
+                        </td>
+                        <td>{{ appt.appointment_date|date:"M d, Y" }}<br>
+                            <small class="text-muted-vc">{{ appt.schedule.start_time|time:"H:i" }}</small>
+                        </td>
+                        <td><span class="badge-status badge-{{ appt.status|lower }}">{{ appt.get_status_display }}</span></td>
+                        <td>
+                            {% if appt.status == 'PENDING' or appt.status == 'CONFIRMED' %}
+                            <form method="post" action="{% url 'cancel_appointment' appt.appointment_id %}" class="d-inline">
+                                {% csrf_token %}
+                                <button class="btn btn-vc-danger btn-sm" title="Cancel"><i class="bi bi-x-circle"></i></button>
+                            </form>
+                            {% endif %}
+                            {% if appt.status == 'CONFIRMED' %}
+                            <form method="post" action="{% url 'make_payment' %}" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="appointment_id" value="{{ appt.appointment_id }}">
+                                <button class="btn btn-vc-success btn-sm" title="Pay"><i class="bi bi-credit-card"></i></button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted-vc text-center mt-3"><i class="bi bi-calendar-x me-1"></i>No appointments yet.
+                <a href="{% url 'book_appointment' %}" style="color:var(--accent-primary)">Book one now!</a>
+            </p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Quick Actions Sidebar -->
+    <div class="col-md-4">
+        <!-- Review Doctor -->
+        <div class="vc-card mb-3">
+            <h6 class="section-title"><i class="bi bi-star me-2"></i>Review a Doctor</h6>
+            <form method="post" action="{% url 'submit_review' %}">
+                {% csrf_token %}
+                <div class="mb-2">
+                    <select class="form-select form-select-sm" name="doctor_id" required>
+                        <option value="">Select Doctor</option>
+                        {% for appt in appointments %}
+                            {% if appt.status == 'COMPLETED' %}
+                            <option value="{{ appt.doctor.doctor_id }}">Dr. {{ appt.doctor.doctor_name }}</option>
+                            {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <div class="star-rating">
+                        <input type="radio" id="star5" name="rating" value="5"><label for="star5">★</label>
+                        <input type="radio" id="star4" name="rating" value="4"><label for="star4">★</label>
+                        <input type="radio" id="star3" name="rating" value="3" checked><label for="star3">★</label>
+                        <input type="radio" id="star2" name="rating" value="2"><label for="star2">★</label>
+                        <input type="radio" id="star1" name="rating" value="1"><label for="star1">★</label>
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <textarea class="form-control form-control-sm" name="review_text" rows="2" placeholder="Write your review..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-vc-primary btn-sm w-100"><i class="bi bi-send me-1"></i>Submit</button>
+            </form>
+        </div>
+
+
+        <!-- Submit Complaint -->
+        <div class="vc-card mb-3">
+            <h6 class="section-title"><i class="bi bi-exclamation-circle me-2"></i>File a Complaint</h6>
+            <form method="post" action="{% url 'submit_complaint' %}">
+                {% csrf_token %}
+                <div class="mb-2">
+                    <textarea class="form-control form-control-sm" name="complaint_text" rows="2" placeholder="Describe your issue..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-vc-danger btn-sm w-100"><i class="bi bi-flag me-1"></i>Submit</button>
+            </form>
+        </div>
+
+        <!-- Submit Feedback -->
+        <div class="vc-card">
+            <h6 class="section-title"><i class="bi bi-chat-heart me-2"></i>App Feedback</h6>
+            <form method="post" action="{% url 'submit_feedback' %}">
+                {% csrf_token %}
+                <div class="mb-2">
+                    <textarea class="form-control form-control-sm" name="feedback_text" rows="2" placeholder="Share your thoughts..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-vc-primary btn-sm w-100"><i class="bi bi-hand-thumbs-up me-1"></i>Send</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}EHR Vault - Virtual Clinic{% endblock %}
+{% block content %}
+<h1 class="page-header"><i class="bi bi-shield-lock me-2"></i>Health Records Vault</h1>
+<p class="text-muted-vc mb-4">Your complete electronic health record timeline.</p>
+
+{% if ehr_records %}
+<div class="ehr-timeline">
+    {% for ehr in ehr_records %}
+    <div class="ehr-timeline-item">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+                <strong style="color:var(--accent-primary)">Dr. {{ ehr.doctor.doctor_name }}</strong>
+                <br><small class="text-muted-vc">{{ ehr.doctor.specialization }}</small>
+            </div>
+            <div class="text-end">
+                <small class="text-muted-vc"><i class="bi bi-calendar3 me-1"></i>{{ ehr.appointment.appointment_date|date:"M d, Y" }}</small>
+                <br><span class="badge-status badge-completed" style="font-size:0.7rem">Record #{{ ehr.ehr_id }}</span>
+            </div>
+        </div>
+        <hr style="border-color:var(--border-color);margin:0.75rem 0">
+        <div class="mb-2">
+            <span class="badge rounded-pill mb-1" style="background:rgba(14,165,233,0.15);color:var(--accent-primary);font-size:0.75rem">
+                <i class="bi bi-activity me-1"></i>Diagnosis
+            </span>
+            <p class="mb-0 mt-1" style="font-size:0.9rem">{{ ehr.diagnosis }}</p>
+        </div>
+        <div>
+            <span class="badge rounded-pill mb-1" style="background:rgba(16,185,129,0.15);color:var(--badge-success);font-size:0.75rem">
+                <i class="bi bi-capsule me-1"></i>Prescription
+            </span>
+            <p class="mb-0 mt-1" style="font-size:0.9rem">{{ ehr.prescription }}</p>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="vc-card text-center py-5">
+    <i class="bi bi-journal-medical" style="font-size:3rem;color:var(--text-secondary)"></i>
+    <h5 class="mt-3 text-muted-vc">No Health Records Yet</h5>
+    <p class="text-muted-vc">Your medical records will appear here after consultations.</p>
+    <a href="{% url 'book_appointment' %}" class="btn btn-vc-primary">
+        <i class="bi bi-calendar-plus me-1"></i>Book an Appointment
+    </a>
+</div>
+{% endif %}
+{% endblock %}

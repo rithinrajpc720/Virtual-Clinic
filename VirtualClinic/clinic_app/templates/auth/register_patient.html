@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Patient Registration - Virtual Clinic{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <div class="vc-card">
+            <div class="text-center mb-4">
+                <i class="bi bi-person-plus" style="font-size:2.5rem;color:var(--accent-primary)"></i>
+                <h2 class="page-header mt-2" style="font-size:1.5rem;">Patient Registration</h2>
+                <p class="text-muted-vc">Create your patient account to book appointments</p>
+            </div>
+
+            <form method="post" action="{% url 'register_patient' %}">
+                {% csrf_token %}
+                <h6 class="section-title"><i class="bi bi-shield-lock me-2"></i>Account Credentials</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label for="username" class="form-label">Username *</label>
+                        <input type="text" class="form-control" id="username" name="username" 
+                               placeholder="Choose a username" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="email" class="form-label">Email *</label>
+                        <input type="email" class="form-control" id="email" name="email" 
+                               placeholder="your@email.com" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="password" class="form-label">Password *</label>
+                        <input type="password" class="form-control" id="password" name="password" 
+                               placeholder="Min 6 characters" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="confirm_password" class="form-label">Confirm Password *</label>
+                        <input type="password" class="form-control" id="confirm_password" name="confirm_password" 
+                               placeholder="Re-enter password" required>
+                    </div>
+                </div>
+
+                <h6 class="section-title"><i class="bi bi-person-vcard me-2"></i>Personal Information</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label for="first_name" class="form-label">First Name</label>
+                        <input type="text" class="form-control" id="first_name" name="first_name" placeholder="First name">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="last_name" class="form-label">Last Name</label>
+                        <input type="text" class="form-control" id="last_name" name="last_name" placeholder="Last name">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="phone" class="form-label">Phone Number *</label>
+                        <input type="tel" class="form-control" id="phone" name="phone" placeholder="10-digit number" required>
+                    </div>
+                </div>
+
+                <h6 class="section-title"><i class="bi bi-geo-alt me-2"></i>Address Details</h6>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label for="house_name" class="form-label">House Name *</label>
+                        <input type="text" class="form-control" id="house_name" name="house_name" placeholder="House/Building name" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="place" class="form-label">Place *</label>
+                        <input type="text" class="form-control" id="place" name="place" placeholder="City/Town" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="post" class="form-label">Post Office *</label>
+                        <input type="text" class="form-control" id="post" name="post" placeholder="Post office" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="pin" class="form-label">PIN Code *</label>
+                        <input type="text" class="form-control" id="pin" name="pin" placeholder="6-digit PIN" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-vc-primary w-100 py-2">
+                    <i class="bi bi-check-circle me-2"></i>Create Patient Account
+                </button>
+            </form>
+
+            <p class="text-center mt-3 text-muted-vc">
+                Already have an account? <a href="{% url 'login' %}" style="color:var(--accent-primary)">Sign In</a>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}

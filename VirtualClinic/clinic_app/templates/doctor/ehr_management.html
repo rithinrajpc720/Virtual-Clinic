@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}EHR Management - Virtual Clinic{% endblock %}
+{% block content %}
+<h1 class="page-header"><i class="bi bi-file-medical me-2"></i>EHR Charting Engine</h1>
+
+<div class="row g-4">
+    <!-- Create New EHR -->
+    <div class="col-md-5">
+        <div class="vc-card">
+            <h5 class="section-title"><i class="bi bi-plus-square me-2"></i>Create Health Record</h5>
+            {% if completed_without_ehr %}
+            <form method="post" action="{% url 'ehr_management' %}">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">Select Completed Appointment</label>
+                    <select class="form-select" name="appointment_id" required>
+                        <option value="">-- Choose Appointment --</option>
+                        {% for appt in completed_without_ehr %}
+                        <option value="{{ appt.appointment_id }}">
+                            {{ appt.patient.user.get_full_name|default:appt.patient.user.username }} 
+                            | {{ appt.appointment_date|date:"M d, Y" }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Diagnosis</label>
+                    <textarea class="form-control" name="diagnosis" rows="4" 
+                              placeholder="Enter clinical diagnosis..." required></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">Prescription</label>
+                    <textarea class="form-control" name="prescription" rows="4" 
+                              placeholder="Enter medications and instructions..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-vc-primary w-100">
+                    <i class="bi bi-save me-1"></i>Save EHR Record
+                </button>
+            </form>
+            {% else %}
+            <p class="text-muted-vc text-center mt-3">
+                <i class="bi bi-check-circle me-1"></i>All completed appointments have EHR records.
+            </p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Existing Records -->
+    <div class="col-md-7">
+        <div class="vc-card">
+            <h5 class="section-title"><i class="bi bi-journal-medical me-2"></i>Existing Records</h5>
+            {% if existing_ehrs %}
+            {% for ehr in existing_ehrs %}
+            <div class="p-3 mb-3 rounded" style="border:1px solid var(--border-color);background:var(--bg-primary)">
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <div>
+                        <strong>{{ ehr.patient.user.get_full_name|default:ehr.patient.user.username }}</strong>
+                        <br><small class="text-muted-vc">{{ ehr.appointment.appointment_date|date:"M d, Y H:i" }}</small>
+                    </div>
+                    <span class="badge-status badge-completed">EHR #{{ ehr.ehr_id }}</span>
+                </div>
+                <div class="mb-2">
+                    <span class="badge rounded-pill" style="background:rgba(14,165,233,0.15);color:var(--accent-primary);font-size:0.75rem">
+                        <i class="bi bi-activity me-1"></i>Diagnosis
+                    </span>
+                    <p class="mt-1 mb-2" style="font-size:0.9rem">{{ ehr.diagnosis }}</p>
+                </div>
+                <div>
+                    <span class="badge rounded-pill" style="background:rgba(16,185,129,0.15);color:var(--badge-success);font-size:0.75rem">
+                        <i class="bi bi-capsule me-1"></i>Prescription
+                    </span>
+                    <p class="mt-1 mb-0" style="font-size:0.9rem">{{ ehr.prescription }}</p>
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}
+            <p class="text-muted-vc text-center mt-3">No EHR records created yet.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
