@@ -1,53 +1,324 @@
 {% extends "base.html" %}
-{% block title %}Login - Virtual Clinic{% endblock %}
-{% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-5 col-lg-4">
-        <div class="vc-card text-center mb-4">
-            <div class="mb-3">
-                <i class="bi bi-heart-pulse" style="font-size:3rem;color:var(--accent-primary)"></i>
-            </div>
-            <h2 class="page-header mb-1" style="font-size:1.5rem;">Welcome Back</h2>
-            <p class="text-muted-vc">Sign in to your Virtual Clinic account</p>
+{% block title %}Sign in — Virtual Clinic{% endblock %}
+{% block body_class %}vc-auth-body{% endblock %}
 
-            <form method="post" action="{% url 'login' %}" class="text-start mt-4">
+{% block extra_css %}
+<style>
+.auth-split { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
+@media (max-width: 991.98px) {
+    .auth-split { grid-template-columns: 1fr; }
+    .auth-illustration { display: none !important; }
+}
+.auth-illustration {
+    background: linear-gradient(135deg, #1E3A8A 0%, #1E40AF 50%, #0D9488 100%);
+    color: #fff;
+    position: relative;
+    overflow: hidden;
+    padding: 3rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+.auth-illustration::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+        radial-gradient(circle at 20% 20%, rgba(255,255,255,0.08) 0, transparent 25%),
+        radial-gradient(circle at 80% 70%, rgba(13, 148, 136, 0.25) 0, transparent 35%);
+    pointer-events: none;
+}
+.auth-illustration-svg {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    display: block;
+    z-index: 1;
+}
+.auth-brand {
+    display: flex; align-items: center; gap: 12px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    z-index: 1;
+}
+.auth-brand .mark {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(10px);
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 1.2rem;
+}
+.auth-tagline {
+    font-size: 1.85rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    margin-top: 1rem;
+    z-index: 1;
+}
+.auth-tagline-sub {
+    margin-top: 0.5rem;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 0.95rem;
+    line-height: 1.55;
+    z-index: 1;
+}
+.auth-features {
+    display: flex; flex-direction: column; gap: 0.85rem;
+    margin-top: 1.5rem;
+    z-index: 1;
+}
+.auth-feature {
+    display: flex; align-items: center; gap: 0.65rem;
+    font-size: 0.9rem;
+    color: rgba(255, 255, 255, 0.92);
+}
+.auth-feature i {
+    width: 28px; height: 28px;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.9rem;
+}
+.auth-form-wrap {
+    padding: 3rem 1.5rem;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--vc-bg);
+}
+.auth-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--vc-surface);
+    border: 1px solid var(--vc-border);
+    border-radius: var(--vc-radius-xl);
+    padding: 2.25rem;
+    box-shadow: var(--vc-shadow-lg);
+}
+.auth-title    { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.auth-subtitle { color: var(--vc-text-muted); font-size: 0.9rem; }
+
+.role-segmented .vc-seg-btn { padding: 0.55rem 0.5rem; font-size: 0.8rem; }
+.role-segmented .vc-seg-btn i { margin-right: 4px; }
+
+.pw-toggle {
+    cursor: pointer;
+    user-select: none;
+    transition: color var(--vc-ease);
+}
+.pw-toggle:hover { color: var(--vc-primary); }
+</style>
+{% endblock %}
+
+{% block auth_content %}
+<div class="auth-split">
+    <!-- ============================================================
+         LEFT: Brand panel
+         ============================================================ -->
+    <aside class="auth-illustration d-none d-lg-flex">
+        <div class="auth-brand">
+            <span class="mark"><i class="bi bi-heart-pulse-fill"></i></span>
+            <span>Virtual Clinic</span>
+        </div>
+
+        <div>
+            <svg class="auth-illustration-svg" viewBox="0 0 480 320"
+                 xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle cx="240" cy="160" r="140" fill="rgba(255,255,255,0.06)"/>
+                <circle cx="240" cy="160" r="100" fill="rgba(255,255,255,0.08)"/>
+                <path d="M40 200 L120 200 L140 160 L160 240 L180 120 L200 200 L440 200"
+                      stroke="rgba(255,255,255,0.85)" stroke-width="3" fill="none"
+                      stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="240" cy="160" r="30" fill="none"
+                        stroke="#fff" stroke-width="3" opacity="0.85"/>
+                <path d="M240 130 V90 a25 25 0 0 1 25 -25 H300"
+                      stroke="#fff" stroke-width="3" fill="none"
+                      stroke-linecap="round" opacity="0.85"/>
+                <circle cx="305" cy="65" r="6" fill="#0D9488"
+                        stroke="#fff" stroke-width="2.5"/>
+                <rect x="232" y="146" width="16" height="28" rx="2"
+                      fill="#fff" opacity="0.95"/>
+                <rect x="226" y="152" width="28" height="16" rx="2"
+                      fill="#fff" opacity="0.95"/>
+            </svg>
+        </div>
+
+        <div>
+            <div class="auth-tagline">Premium care, digitally orchestrated.</div>
+            <p class="auth-tagline-sub">
+                Schedule, consult, and document — all from one secure clinical
+                workspace built for modern healthcare teams.
+            </p>
+            <div class="auth-features">
+                <div class="auth-feature">
+                    <i class="bi bi-shield-check"></i>
+                    Secure EHR vault for every patient
+                </div>
+                <div class="auth-feature">
+                    <i class="bi bi-lightning-charge"></i>
+                    Real-time appointment orchestration
+                </div>
+                <div class="auth-feature">
+                    <i class="bi bi-people"></i>
+                    Role-aware experience for admins, doctors &amp; patients
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- ============================================================
+         RIGHT: Form panel
+         ============================================================ -->
+    <section class="auth-form-wrap">
+        <div class="auth-card vc-fade-in">
+            <div class="d-lg-none mb-3 d-flex align-items-center gap-2">
+                <span class="vc-user-avatar" style="width:36px;height:36px;font-size:0.95rem;">VC</span>
+                <strong style="font-size:1rem;letter-spacing:-0.01em;">Virtual Clinic</strong>
+            </div>
+
+            <h1 class="auth-title mb-1">Welcome back</h1>
+            <p class="auth-subtitle mb-4">Sign in to continue to your clinical workspace.</p>
+
+            <!-- Segmented role selector -->
+            <div class="vc-segmented vc-segmented-block role-segmented mb-4"
+                 role="tablist" aria-label="Select role">
+                {% with sel=selected_role|default:"PATIENT" %}
+                <button type="button" class="vc-seg-btn {% if sel == 'PATIENT' %}active{% endif %}" data-role="PATIENT">
+                    <i class="bi bi-person"></i>Patient
+                </button>
+                <button type="button" class="vc-seg-btn {% if sel == 'DOCTOR' %}active{% endif %}" data-role="DOCTOR">
+                    <i class="bi bi-clipboard2-pulse"></i>Doctor
+                </button>
+                <button type="button" class="vc-seg-btn {% if sel == 'ADMIN' %}active{% endif %}" data-role="ADMIN">
+                    <i class="bi bi-shield-lock"></i>Admin
+                </button>
+                {% endwith %}
+            </div>
+
+            <form method="post" action="{% url 'login' %}" id="loginForm" novalidate>
                 {% csrf_token %}
+                <input type="hidden" name="role" id="roleField"
+                       value="{{ selected_role|default:'PATIENT' }}">
+
                 <div class="mb-3">
                     <label for="username" class="form-label">Username</label>
                     <div class="input-group">
-                        <span class="input-group-text" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-secondary)">
-                            <i class="bi bi-person"></i>
-                        </span>
-                        <input type="text" class="form-control" id="username" name="username" 
-                               placeholder="Enter your username" required autofocus>
+                        <span class="input-group-text"><i class="bi bi-person"></i></span>
+                        <input type="text" class="form-control" id="username" name="username"
+                               placeholder="Enter your username" required
+                               autofocus autocomplete="username">
                     </div>
+                    <div class="invalid-feedback">Please enter your username.</div>
                 </div>
-                <div class="mb-4">
+
+                <div class="mb-2">
                     <label for="password" class="form-label">Password</label>
                     <div class="input-group">
-                        <span class="input-group-text" style="background:var(--input-bg);border:1px solid var(--input-border);color:var(--text-secondary)">
-                            <i class="bi bi-lock"></i>
+                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                        <input type="password" class="form-control" id="password" name="password"
+                               placeholder="Enter your password" required
+                               autocomplete="current-password">
+                        <span class="input-group-text pw-toggle" id="togglePw"
+                              role="button" aria-label="Show password">
+                            <i class="bi bi-eye" id="togglePwIcon"></i>
                         </span>
-                        <input type="password" class="form-control" id="password" name="password" 
-                               placeholder="Enter your password" required>
                     </div>
+                    <div class="invalid-feedback">Please enter your password.</div>
                 </div>
-                <button type="submit" class="btn btn-vc-primary w-100 py-2">
-                    <i class="bi bi-box-arrow-in-right me-2"></i>Sign In
+
+                <div class="d-flex justify-content-between align-items-center mb-4 mt-3">
+                    <small class="text-vc-muted">
+                        Pick the role tab that matches your account.
+                    </small>
+                </div>
+
+                <button type="submit" class="btn-vc btn-vc-primary w-100 btn-vc-lg">
+                    <i class="bi bi-box-arrow-in-right"></i> Sign in
                 </button>
             </form>
 
-            <hr style="border-color:var(--border-color)" class="my-4">
-            <p class="mb-2 text-muted-vc" style="font-size:0.9rem;">Don't have an account?</p>
-            <div class="d-flex gap-2 justify-content-center">
-                <a href="{% url 'register_patient' %}" class="btn btn-outline-primary btn-sm rounded-pill px-3">
-                    <i class="bi bi-person-plus me-1"></i>Patient
-                </a>
-                <a href="{% url 'register_doctor' %}" class="btn btn-outline-success btn-sm rounded-pill px-3">
-                    <i class="bi bi-clipboard2-pulse me-1"></i>Doctor
-                </a>
+            <div class="text-center mt-4 pt-3 border-top border-vc">
+                <small class="text-vc-muted d-block mb-2">Don't have an account?</small>
+                <div class="d-flex gap-2 justify-content-center">
+                    <a href="{% url 'register_patient' %}" class="btn-vc btn-vc-outline btn-vc-sm">
+                        <i class="bi bi-person-plus"></i> Patient sign-up
+                    </a>
+                    <a href="{% url 'register_doctor' %}" class="btn-vc btn-vc-outline btn-vc-sm">
+                        <i class="bi bi-clipboard2-pulse"></i> Doctor sign-up
+                    </a>
+                </div>
             </div>
         </div>
-    </div>
+    </section>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+'use strict';
+(function () {
+    /* ------------------------------------------------------------------
+       Segmented role toggle — updates the hidden `role` POST field.
+       ------------------------------------------------------------------ */
+    var roleButtons = document.querySelectorAll('.role-segmented .vc-seg-btn');
+    var roleField = document.getElementById('roleField');
+    roleButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            roleButtons.forEach(function (b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            roleField.value = btn.getAttribute('data-role');
+        });
+    });
+
+    /* ------------------------------------------------------------------
+       Password show / hide
+       ------------------------------------------------------------------ */
+    var pw = document.getElementById('password');
+    var tog = document.getElementById('togglePw');
+    var togIcon = document.getElementById('togglePwIcon');
+    if (tog && pw) {
+        tog.addEventListener('click', function () {
+            var hidden = pw.type === 'password';
+            pw.type = hidden ? 'text' : 'password';
+            togIcon.className = hidden ? 'bi bi-eye-slash' : 'bi bi-eye';
+            tog.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
+        });
+    }
+
+    /* ------------------------------------------------------------------
+       Live validation — intercepts submit and short-circuits if invalid.
+       Mirrors the server-side LoginForm rules but only on presence so
+       the user gets clean feedback for typos before the round-trip.
+       ------------------------------------------------------------------ */
+    var form = document.getElementById('loginForm');
+    var fields = {
+        username: form.username,
+        password: form.password
+    };
+
+    Object.keys(fields).forEach(function (name) {
+        fields[name].addEventListener('blur', function () {
+            VC.markField(fields[name], !!fields[name].value.trim(), 'This field is required.');
+        });
+        fields[name].addEventListener('input', function () {
+            if (fields[name].value.trim()) {
+                VC.markField(fields[name], true, '');
+            }
+        });
+    });
+
+    form.addEventListener('submit', function (e) {
+        var u = fields.username.value.trim();
+        var p = fields.password.value.trim();
+        var ok = true;
+        if (!u) { VC.markField(fields.username, false, 'Please enter your username.'); ok = false; }
+        if (!p) { VC.markField(fields.password, false, 'Please enter your password.'); ok = false; }
+        if (!ok) {
+            e.preventDefault();
+            VC.toast('Please fill in both username and password.', 'warning');
+        }
+    });
+}());
+</script>
 {% endblock %}

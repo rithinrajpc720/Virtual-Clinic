@@ -1,86 +1,300 @@
 {% extends "base.html" %}
-{% block title %}Doctor Registration - Virtual Clinic{% endblock %}
-{% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-7 col-lg-5">
-        <div class="vc-card">
-            <div class="text-center mb-4">
-                <i class="bi bi-clipboard2-pulse" style="font-size:2.5rem;color:var(--badge-success)"></i>
-                <h2 class="page-header mt-2" style="font-size:1.5rem;">Doctor Registration</h2>
-                <p class="text-muted-vc">Join our network of healthcare professionals</p>
-                <div class="alert alert-info vc-alert py-2 px-3" style="font-size:0.8rem;">
-                    <i class="bi bi-info-circle me-1"></i>
-                    Your account will be reviewed by an administrator before activation.
+{% block title %}Doctor sign-up — Virtual Clinic{% endblock %}
+{% block body_class %}vc-auth-body{% endblock %}
+
+{% block extra_css %}
+<style>
+.auth-split { min-height: 100vh; display: grid; grid-template-columns: 1fr 1.1fr; }
+@media (max-width: 991.98px) {
+    .auth-split { grid-template-columns: 1fr; }
+    .auth-illustration { display: none !important; }
+}
+.auth-illustration {
+    background: linear-gradient(135deg, #0F766E 0%, #0D9488 40%, #1E3A8A 100%);
+    color: #fff; padding: 3rem; position: relative; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: space-between;
+}
+.auth-illustration::before {
+    content: ''; position: absolute; inset: 0;
+    background-image:
+        radial-gradient(circle at 70% 30%, rgba(255,255,255,0.10) 0, transparent 30%),
+        radial-gradient(circle at 30% 80%, rgba(30, 58, 138, 0.35) 0, transparent 35%);
+    pointer-events: none;
+}
+.auth-brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 1.15rem; z-index: 1; }
+.auth-brand .mark {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: rgba(255,255,255,0.15); backdrop-filter: blur(10px);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 1.2rem;
+}
+.auth-tagline {
+    font-size: 1.85rem; font-weight: 800; line-height: 1.15;
+    letter-spacing: -0.02em; margin-top: 1rem; z-index: 1;
+}
+.auth-tagline-sub {
+    margin-top: 0.5rem; color: rgba(255,255,255,0.78);
+    font-size: 0.95rem; line-height: 1.55; z-index: 1;
+}
+.auth-features { display: flex; flex-direction: column; gap: 0.85rem; margin-top: 1.5rem; z-index: 1; }
+.auth-feature { display: flex; align-items: center; gap: 0.65rem; font-size: 0.9rem; color: rgba(255,255,255,0.92); }
+.auth-feature i {
+    width: 28px; height: 28px;
+    background: rgba(255,255,255,0.15); border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.9rem;
+}
+.auth-form-wrap {
+    padding: 2.5rem 1.5rem;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--vc-bg);
+    overflow-y: auto;
+}
+.auth-card {
+    width: 100%; max-width: 580px;
+    background: var(--vc-surface);
+    border: 1px solid var(--vc-border);
+    border-radius: var(--vc-radius-xl);
+    padding: 2.25rem;
+    box-shadow: var(--vc-shadow-lg);
+}
+.auth-title    { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; }
+.auth-subtitle { color: var(--vc-text-muted); font-size: 0.9rem; }
+.section-label {
+    text-transform: uppercase; font-size: 0.7rem; letter-spacing: 0.08em;
+    color: var(--vc-text-faint); font-weight: 700;
+    margin: 1.25rem 0 0.5rem;
+    display: flex; align-items: center; gap: 0.5rem;
+}
+.section-label::before, .section-label::after {
+    content: ''; flex: 1; height: 1px; background: var(--vc-border);
+}
+.section-label::before { margin-right: 0.5rem; }
+.section-label::after  { margin-left: 0.5rem; }
+.verification-banner {
+    background: var(--vc-info-bg);
+    color: var(--vc-info);
+    border-radius: var(--vc-radius-sm);
+    padding: 0.65rem 0.85rem;
+    font-size: 0.8rem;
+    display: flex; align-items: flex-start; gap: 0.5rem;
+    margin-bottom: 1rem;
+    border-left: 3px solid var(--vc-info);
+}
+.verification-banner i { margin-top: 2px; }
+</style>
+{% endblock %}
+
+{% block auth_content %}
+<div class="auth-split">
+    <aside class="auth-illustration d-none d-lg-flex">
+        <div class="auth-brand">
+            <span class="mark"><i class="bi bi-heart-pulse-fill"></i></span>
+            <span>Virtual Clinic</span>
+        </div>
+
+        <div>
+            <svg viewBox="0 0 480 320" width="100%"
+                 style="max-width:480px;margin:0 auto;display:block;"
+                 xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <circle cx="240" cy="160" r="130" fill="rgba(255,255,255,0.06)"/>
+                <circle cx="240" cy="160" r="90"  fill="rgba(255,255,255,0.08)"/>
+                <circle cx="240" cy="118" r="30" fill="#fff" opacity="0.95"/>
+                <path d="M188 245 Q188 178 240 178 Q292 178 292 245 Z"
+                      fill="#fff" opacity="0.95"/>
+                <path d="M225 178 Q225 220 215 245"
+                      stroke="#1E3A8A" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <path d="M255 178 Q255 220 265 245"
+                      stroke="#1E3A8A" stroke-width="3" fill="none" stroke-linecap="round"/>
+                <circle cx="215" cy="248" r="6" fill="#1E3A8A"/>
+                <circle cx="265" cy="248" r="6" fill="#1E3A8A"/>
+                <rect x="232" y="200" width="16" height="22" rx="2" fill="#0D9488"/>
+                <rect x="227" y="205" width="26" height="12" rx="2" fill="#0D9488"/>
+            </svg>
+        </div>
+
+        <div>
+            <div class="auth-tagline">Practice with intelligent tooling.</div>
+            <p class="auth-tagline-sub">
+                Run consultations, document EHR notes, and earn — without
+                the legacy paperwork.
+            </p>
+            <div class="auth-features">
+                <div class="auth-feature"><i class="bi bi-calendar-week"></i> Self-managed schedules &amp; bookings</div>
+                <div class="auth-feature"><i class="bi bi-pencil-square"></i> Distraction-free EHR charting</div>
+                <div class="auth-feature"><i class="bi bi-graph-up"></i> Earnings tracking baked in</div>
+            </div>
+        </div>
+    </aside>
+
+    <section class="auth-form-wrap">
+        <div class="auth-card vc-fade-in">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <h1 class="auth-title mb-1">Doctor application</h1>
+                    <p class="auth-subtitle mb-0">Submit your credentials for administrator verification.</p>
                 </div>
+                <a href="{% url 'login' %}" class="btn-vc btn-vc-ghost btn-vc-sm" title="Back to sign in">
+                    <i class="bi bi-arrow-left"></i> Sign in
+                </a>
             </div>
 
-            <form method="post" action="{% url 'register_doctor' %}">
+            <div class="verification-banner">
+                <i class="bi bi-info-circle-fill"></i>
+                <span>Your account is reviewed by an administrator. You will be able to sign in once approved.</span>
+            </div>
+
+            <form method="post" action="{% url 'register_doctor' %}" id="doctorForm" novalidate>
                 {% csrf_token %}
-                <h6 class="section-title"><i class="bi bi-shield-lock me-2"></i>Account Credentials</h6>
-                <div class="row g-3 mb-4">
+
+                <div class="section-label"><i class="bi bi-shield-lock"></i> Account credentials</div>
+                <div class="row g-3">
                     <div class="col-md-6">
-                        <label for="username" class="form-label">Username *</label>
-                        <input type="text" class="form-control" id="username" name="username" 
-                               placeholder="Choose a username" required>
+                        <label class="form-label" for="username">Username *</label>
+                        <input type="text" class="form-control" id="username" name="username"
+                               placeholder="Choose a username" required minlength="3" maxlength="30"
+                               value="{{ form_data.username|default:'' }}">
+                        <div class="invalid-feedback">Use 3–30 letters, digits, dot, dash, or underscore.</div>
                     </div>
                     <div class="col-md-6">
-                        <label for="email" class="form-label">Email *</label>
-                        <input type="email" class="form-control" id="email" name="email" 
-                               placeholder="professional@email.com" required>
+                        <label class="form-label" for="email">Professional email *</label>
+                        <input type="email" class="form-control" id="email" name="email"
+                               placeholder="dr@hospital.com" required
+                               value="{{ form_data.email|default:'' }}">
+                        <div class="invalid-feedback">Please enter a valid email address.</div>
                     </div>
                     <div class="col-md-6">
-                        <label for="password" class="form-label">Password *</label>
-                        <input type="password" class="form-control" id="password" name="password" 
-                               placeholder="Min 6 characters" required>
+                        <label class="form-label" for="password">Password *</label>
+                        <input type="password" class="form-control" id="password" name="password"
+                               placeholder="Min 8 characters" required minlength="8">
+                        <div class="invalid-feedback">Use 8+ characters with at least one uppercase, lowercase, and digit.</div>
                     </div>
                     <div class="col-md-6">
-                        <label for="confirm_password" class="form-label">Confirm Password *</label>
-                        <input type="password" class="form-control" id="confirm_password" name="confirm_password" 
-                               placeholder="Re-enter password" required>
+                        <label class="form-label" for="confirm_password">Confirm password *</label>
+                        <input type="password" class="form-control" id="confirm_password"
+                               name="confirm_password" placeholder="Re-enter password" required>
+                        <div class="invalid-feedback">Passwords must match.</div>
                     </div>
                 </div>
 
-                <h6 class="section-title"><i class="bi bi-hospital me-2"></i>Professional Details</h6>
-                <div class="row g-3 mb-4">
+                <div class="section-label"><i class="bi bi-clipboard2-pulse"></i> Professional details</div>
+                <div class="row g-3">
                     <div class="col-12">
-                        <label for="doctor_name" class="form-label">Full Name (Dr.) *</label>
-                        <input type="text" class="form-control" id="doctor_name" name="doctor_name" 
-                               placeholder="e.g. John Smith" required>
+                        <label class="form-label" for="doctor_name">Full name (Dr.) *</label>
+                        <input type="text" class="form-control" id="doctor_name" name="doctor_name"
+                               placeholder="e.g. John Smith" required
+                               value="{{ form_data.doctor_name|default:'' }}">
+                        <div class="invalid-feedback">Enter your full name (letters, spaces, hyphen, apostrophe).</div>
                     </div>
                     <div class="col-md-6">
-                        <label for="specialization" class="form-label">Specialization *</label>
+                        <label class="form-label" for="specialization">Specialization *</label>
                         <select class="form-select" id="specialization" name="specialization" required>
-                            <option value="">Select Specialization</option>
-                            <option value="General Medicine">General Medicine</option>
-                            <option value="Cardiology">Cardiology</option>
-                            <option value="Dermatology">Dermatology</option>
-                            <option value="Orthopedics">Orthopedics</option>
-                            <option value="Pediatrics">Pediatrics</option>
-                            <option value="Neurology">Neurology</option>
-                            <option value="Ophthalmology">Ophthalmology</option>
-                            <option value="ENT">ENT</option>
-                            <option value="Psychiatry">Psychiatry</option>
-                            <option value="Gynecology">Gynecology</option>
-                            <option value="Urology">Urology</option>
-                            <option value="Oncology">Oncology</option>
+                            <option value="">Select specialization</option>
+                            {% for spec in specializations %}
+                                <option value="{{ spec }}" {% if form_data.specialization == spec %}selected{% endif %}>{{ spec }}</option>
+                            {% endfor %}
                         </select>
+                        <div class="invalid-feedback">Please select a specialization.</div>
                     </div>
                     <div class="col-md-6">
-                        <label for="consultation_fee" class="form-label">Consultation Fee (₹) *</label>
-                        <input type="number" class="form-control" id="consultation_fee" name="consultation_fee" 
-                               placeholder="e.g. 500" min="100" required>
+                        <label class="form-label" for="consultation_fee">Consultation fee (INR) *</label>
+                        <div class="input-group">
+                            <span class="input-group-text">&#8377;</span>
+                            <input type="number" class="form-control" id="consultation_fee"
+                                   name="consultation_fee" placeholder="e.g. 500"
+                                   min="1" step="1" required
+                                   value="{{ form_data.consultation_fee|default:'' }}">
+                        </div>
+                        <div class="invalid-feedback">Fee must be a positive whole number greater than 0.</div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="registration_number">Medical registration number *</label>
+                        <input type="text" class="form-control" id="registration_number"
+                               name="registration_number" placeholder="e.g. MCI-12345 / KMC-67890"
+                               required minlength="4" maxlength="40"
+                               pattern="[A-Za-z0-9\-/]{4,40}"
+                               value="{{ form_data.registration_number|default:'' }}">
+                        <div class="invalid-feedback">4–40 characters: letters, digits, hyphen, or slash.</div>
+                        <small class="text-vc-muted" style="font-size:0.75rem;">
+                            As issued by your medical council. Used for verification only.
+                        </small>
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-vc-success w-100 py-2">
-                    <i class="bi bi-send me-2"></i>Submit for Verification
+                <button type="submit" class="btn-vc btn-vc-secondary btn-vc-lg w-100 mt-4">
+                    <i class="bi bi-send"></i> Submit for verification
                 </button>
             </form>
 
-            <p class="text-center mt-3 text-muted-vc">
-                Already registered? <a href="{% url 'login' %}" style="color:var(--accent-primary)">Sign In</a>
+            <p class="text-center text-vc-muted mt-3 mb-0" style="font-size:0.85rem;">
+                Already verified?
+                <a href="{% url 'login' %}" class="text-vc-primary fw-semibold">Sign in</a>
             </p>
         </div>
-    </div>
+    </section>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+'use strict';
+(function () {
+    var form  = document.getElementById('doctorForm');
+    var v     = window.VC.validators;
+    var mark  = window.VC.markField;
+    var REG_RE = /^[A-Za-z0-9\-\/]{4,40}$/;
+    var NAME_RE = /^[A-Za-z][A-Za-z .'\-]{1,59}$/;
+
+    /* Per-field validators mirror the server-side
+       DoctorRegistrationForm.clean_<field>() rules. */
+    var rules = {
+        username:           function (val) { return v.username.test(val); },
+        email:              function (val) { return v.email.test(val); },
+        password:           function (val) { return v.password.test(val); },
+        confirm_password:   function (val) { return val !== '' && val === form.password.value; },
+        doctor_name:        function (val) { return NAME_RE.test(val.trim()); },
+        specialization:     function (val) { return val.trim().length > 0; },
+        consultation_fee:   function (val) {
+            var n = Number(val);
+            return !isNaN(n) && Number.isInteger(n) && n > 0 && n <= 1000000;
+        },
+        registration_number: function (val) { return REG_RE.test(val.trim()); }
+    };
+
+    function validate(name) {
+        var field = form.elements[name];
+        if (!field) { return true; }
+        var ok = rules[name](field.value);
+        mark(field, ok);
+        return ok;
+    }
+
+    /* Wire up blur + input listeners for inline feedback. */
+    Object.keys(rules).forEach(function (name) {
+        var field = form.elements[name];
+        if (!field) { return; }
+        var evt = field.tagName === 'SELECT' ? 'change' : 'blur';
+        field.addEventListener(evt, function () { validate(name); });
+        field.addEventListener('input', function () {
+            if (field.classList.contains('is-invalid')) { validate(name); }
+        });
+    });
+    form.password.addEventListener('input', function () {
+        if (form.confirm_password.value) { validate('confirm_password'); }
+    });
+
+    /* Submit gate. */
+    form.addEventListener('submit', function (e) {
+        var firstBad = null;
+        Object.keys(rules).forEach(function (name) {
+            if (!validate(name) && firstBad === null) { firstBad = name; }
+        });
+        if (firstBad) {
+            e.preventDefault();
+            VC.toast('Please fix the highlighted fields before submitting.', 'error');
+            var el = form.elements[firstBad];
+            if (el && typeof el.focus === 'function') { el.focus(); }
+        }
+    });
+}());
+</script>
 {% endblock %}

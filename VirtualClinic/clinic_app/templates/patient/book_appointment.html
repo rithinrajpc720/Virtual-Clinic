@@ -1,117 +1,415 @@
 {% extends "base.html" %}
-{% block title %}Book Appointment - Virtual Clinic{% endblock %}
-{% block content %}
-<h1 class="page-header"><i class="bi bi-calendar-plus me-2"></i>Book an Appointment</h1>
+{% block title %}Find a doctor — Virtual Clinic{% endblock %}
+{% block page_title %}Smart doctor finder{% endblock %}
 
-<!-- Specialization Filter -->
-<div class="vc-card mb-4">
-    <h5 class="section-title"><i class="bi bi-search me-2"></i>Find by Specialization</h5>
-    <div class="row g-2 align-items-end">
-        <div class="col-md-8">
-            <input type="text" class="form-control" id="specSearch" placeholder="Search specialization (e.g., Cardiology, Neurology...)"
-                   value="{{ selected_specialization }}">
-        </div>
-        <div class="col-md-4">
-            <button class="btn btn-vc-primary w-100" id="searchBtn">
-                <i class="bi bi-funnel me-1"></i>Filter
-            </button>
-        </div>
+{% block extra_css %}
+<style>
+/* ---- Slot preview chips on doctor cards ---- */
+.slot-chip {
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--vc-border-strong);
+    border-radius: var(--vc-radius-sm);
+    background: var(--vc-surface);
+    font-size: 0.75rem;
+    line-height: 1.3;
+    text-align: center;
+    min-width: 100px;
+}
+.slot-chip strong { display: block; color: var(--vc-text); font-weight: 600; }
+.slot-chip-more {
+    background: var(--vc-surface-2);
+    color: var(--vc-text-muted);
+    font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+}
+
+/* ---- Action chips inside the booking modal ---- */
+.slot-pick {
+    padding: 0.6rem 1rem;
+    border: 1.5px solid var(--vc-border-strong);
+    border-radius: var(--vc-radius-sm);
+    background: var(--vc-surface);
+    cursor: pointer;
+    transition: background var(--vc-ease), border-color var(--vc-ease), box-shadow var(--vc-ease);
+    text-align: left;
+    min-width: 160px;
+    display: inline-flex;
+    flex-direction: column;
+    line-height: 1.2;
+}
+.slot-pick:hover {
+    border-color: var(--vc-primary);
+    background: var(--vc-primary-50);
+}
+.slot-pick.selected {
+    border-color: var(--vc-primary);
+    background: var(--vc-primary-50);
+    box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.12);
+}
+.slot-pick .date { font-weight: 700; color: var(--vc-text); display: block; font-size: 0.82rem; }
+.slot-pick .time { color: var(--vc-text-muted); font-size: 0.75rem; }
+
+/* Faint card when a doctor card is filtered out client-side. */
+.doctor-card.is-hidden { display: none !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- ====================================================================
+     PAGE HEADER
+     ==================================================================== -->
+<div class="vc-page-header">
+    <div>
+        <h1 class="vc-page-title">Find the right specialist</h1>
+        <p class="vc-page-subtitle">Filter by specialty, location, and consultation fee — book in seconds.</p>
     </div>
-    <!-- Specialty Chips -->
-    <div class="mt-3 d-flex flex-wrap gap-2" id="specChips">
-        {% for spec in all_specializations %}
-        <a href="?specialization={{ spec }}" 
-           class="badge rounded-pill px-3 py-2 text-decoration-none {% if selected_specialization == spec %}active-chip{% endif %}"
-           style="border:1px solid var(--accent-primary);color:var(--accent-primary);font-size:0.8rem;transition:all 0.3s">
-            {{ spec }}
-        </a>
-        {% endfor %}
-    </div>
+    <a href="{% url 'patient_dashboard' %}" class="btn-vc btn-vc-outline">
+        <i class="bi bi-arrow-left"></i> Back to dashboard
+    </a>
 </div>
 
-<!-- Available Slots -->
-<div class="vc-card">
-    <h5 class="section-title"><i class="bi bi-clock me-2"></i>Available Time Slots</h5>
-    {% if available_schedules %}
-    <div class="row g-3">
-        {% for schedule in available_schedules %}
-        <div class="col-md-6 col-lg-4 schedule-card" data-spec="{{ schedule.doctor.specialization|lower }}">
-            <div class="p-3 rounded h-100" style="border:1px solid var(--border-color);background:var(--bg-primary)">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <div>
-                        <strong>Dr. {{ schedule.doctor.doctor_name }}</strong>
-                        <br><small class="text-muted-vc">{{ schedule.doctor.specialization }}</small>
-                    </div>
-                    <span class="badge rounded-pill" style="background:var(--accent-primary);color:#fff;font-size:0.7rem">
-                        ₹{{ schedule.doctor.consultation_fee }}
-                    </span>
+<!-- ====================================================================
+     SMART FILTER BAR
+     ==================================================================== -->
+<div class="vc-card mb-4">
+    <form method="get" id="filterForm">
+        <div class="row g-3 align-items-end">
+            <div class="col-lg-4 col-md-6">
+                <label class="form-label" for="filterSpec">Specialization</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-clipboard2-pulse"></i></span>
+                    <select class="form-select" id="filterSpec" name="specialization">
+                        <option value="">Any specialty</option>
+                        {% for spec in all_specializations %}
+                            <option value="{{ spec }}" {% if selected_specialization == spec %}selected{% endif %}>{{ spec }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
-                <div class="mb-3">
-                    <span class="slot-available">
-                        <i class="bi bi-calendar3 me-1"></i>{{ schedule.available_date|date:"M d, Y" }}
-                        <br><small>{{ schedule.start_time|time:"H:i" }} - {{ schedule.end_time|time:"H:i" }}</small>
-                    </span>
+            </div>
+            <div class="col-lg-4 col-md-6">
+                <label class="form-label" for="filterLocation">Location</label>
+                <div class="input-group">
+                    <span class="input-group-text"><i class="bi bi-geo-alt"></i></span>
+                    <input type="text" class="form-control" id="filterLocation" name="location"
+                           placeholder="City or area" value="{{ selected_location }}">
                 </div>
-                <!-- Booking Button triggers modal -->
-                <button class="btn btn-vc-primary btn-sm w-100" data-bs-toggle="modal" 
-                        data-bs-target="#bookModal{{ schedule.schedule_id }}">
-                    <i class="bi bi-check-circle me-1"></i>Book This Slot
+            </div>
+            <div class="col-lg-3 col-md-6">
+                <label class="form-label" for="filterFee">Max consultation fee</label>
+                <div class="input-group">
+                    <span class="input-group-text">&#8377;</span>
+                    <select class="form-select" id="filterFee" name="max_fee">
+                        <option value="">Any fee</option>
+                        {% for band in fee_bands %}
+                            <option value="{{ band }}"
+                                    {% if selected_max_fee == band|stringformat:"s" %}selected{% endif %}>
+                                Up to &#8377;{{ band }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="col-lg-1 col-md-6">
+                <button type="submit" class="btn-vc btn-vc-primary w-100" title="Apply filters">
+                    <i class="bi bi-funnel"></i>
                 </button>
             </div>
         </div>
 
-        <!-- Confirmation Modal -->
-        <div class="modal fade" id="bookModal{{ schedule.schedule_id }}" tabindex="-1">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content">
-                    <div class="modal-header">
-                        <h5 class="modal-title"><i class="bi bi-calendar-check me-2"></i>Confirm Booking</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                    </div>
-                    <div class="modal-body">
-                        <p><strong>Doctor:</strong> Dr. {{ schedule.doctor.doctor_name }}</p>
-                        <p><strong>Specialization:</strong> {{ schedule.doctor.specialization }}</p>
-                        <p><strong>Date:</strong> {{ schedule.available_date|date:"M d, Y" }}</p>
-                        <p><strong>Time:</strong> {{ schedule.start_time|time:"H:i" }} - {{ schedule.end_time|time:"H:i" }}</p>
-                        <p><strong>Fee:</strong> ₹{{ schedule.doctor.consultation_fee }}</p>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <form method="post" action="{% url 'book_appointment' %}">
-                            {% csrf_token %}
-                            <input type="hidden" name="schedule_id" value="{{ schedule.schedule_id }}">
-                            <button type="submit" class="btn btn-vc-success">
-                                <i class="bi bi-check-lg me-1"></i>Confirm
-                            </button>
-                        </form>
-                    </div>
+        {% if selected_specialization or selected_location or selected_max_fee %}
+        <div class="mt-3 d-flex align-items-center gap-2 flex-wrap">
+            <span class="text-vc-muted" style="font-size:0.75rem;">Active filters:</span>
+            {% if selected_specialization %}
+                <span class="vc-pill vc-pill-default">{{ selected_specialization }}</span>
+            {% endif %}
+            {% if selected_location %}
+                <span class="vc-pill vc-pill-default"><i class="bi bi-geo-alt" style="font-size:0.7rem;"></i> {{ selected_location }}</span>
+            {% endif %}
+            {% if selected_max_fee %}
+                <span class="vc-pill vc-pill-default">Up to &#8377;{{ selected_max_fee }}</span>
+            {% endif %}
+            <a href="{% url 'book_appointment' %}" class="btn-vc btn-vc-ghost btn-vc-sm">
+                <i class="bi bi-x-lg"></i> Clear
+            </a>
+        </div>
+        {% endif %}
+    </form>
+</div>
+
+<!-- ====================================================================
+     DOCTOR CARDS GRID
+     ==================================================================== -->
+{% if doctor_cards %}
+<div class="row g-4" id="doctorsGrid">
+    {% for card in doctor_cards %}
+    <div class="col-md-6 col-xl-4 doctor-card"
+         data-name="{{ card.doctor.doctor_name|lower }}"
+         data-specialization="{{ card.doctor.specialization|lower }}"
+         data-fee="{{ card.doctor.consultation_fee }}">
+        <div class="vc-card vc-card-hover h-100" style="display:flex;flex-direction:column;">
+            <!-- Header -->
+            <div class="d-flex align-items-center gap-3 mb-3">
+                <div class="vc-user-avatar" style="width:56px;height:56px;font-size:1.4rem;">
+                    {{ card.doctor.doctor_name|slice:":1"|upper }}
+                </div>
+                <div style="flex:1;min-width:0;">
+                    <h3 style="font-size:1rem;font-weight:700;margin:0;letter-spacing:-0.01em;">
+                        Dr. {{ card.doctor.doctor_name }}
+                    </h3>
+                    <div class="text-vc-muted" style="font-size:0.8rem;">{{ card.doctor.specialization }}</div>
                 </div>
             </div>
+
+            <!-- Meta -->
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <span class="vc-pill vc-pill-default">
+                    <i class="bi bi-cash-coin" style="font-size:0.7rem;"></i> &#8377;{{ card.doctor.consultation_fee }}
+                </span>
+                {% if card.avg_rating %}
+                <span class="vc-pill vc-pill-completed">
+                    <i class="bi bi-star-fill" style="font-size:0.7rem;"></i>
+                    {{ card.avg_rating }} ({{ card.review_count }})
+                </span>
+                {% else %}
+                <span class="vc-pill vc-pill-default">
+                    <i class="bi bi-star" style="font-size:0.7rem;"></i> New
+                </span>
+                {% endif %}
+                {% if card.slot_count > 0 %}
+                <span class="vc-pill vc-pill-completed">
+                    <i class="bi bi-clock" style="font-size:0.7rem;"></i> {{ card.slot_count }} slot{{ card.slot_count|pluralize }}
+                </span>
+                {% else %}
+                <span class="vc-pill vc-pill-cancelled">
+                    <i class="bi bi-x-octagon" style="font-size:0.7rem;"></i> No slots
+                </span>
+                {% endif %}
+            </div>
+
+            <!-- Slot preview -->
+            {% if card.slots %}
+            <div class="mb-3" style="flex:1;">
+                <div class="text-vc-muted mb-2"
+                     style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.05em;font-weight:700;">
+                    Next available
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    {% for s in card.slots|slice:":3" %}
+                    <div class="slot-chip">
+                        <strong>{{ s.available_date|date:"D, M d" }}</strong>
+                        <span class="text-vc-muted">{{ s.start_time|time:"H:i" }}</span>
+                    </div>
+                    {% endfor %}
+                    {% if card.slot_count > 3 %}
+                    <div class="slot-chip slot-chip-more">+{{ card.slot_count|add:"-3" }} more</div>
+                    {% endif %}
+                </div>
+            </div>
+            {% else %}
+            <div style="flex:1;"></div>
+            {% endif %}
+
+            <!-- Action -->
+            <button type="button"
+                    class="btn-vc btn-vc-primary w-100 book-btn"
+                    {% if card.slot_count == 0 %}disabled{% endif %}
+                    data-doctor="{{ card.doctor.doctor_name }}"
+                    data-specialization="{{ card.doctor.specialization }}"
+                    data-fee="{{ card.doctor.consultation_fee }}"
+                    data-slots='[{% for s in card.slots %}{"id":{{ s.schedule_id }},"date":"{{ s.available_date|date:"l, M d, Y" }}","start":"{{ s.start_time|time:"H:i" }}","end":"{{ s.end_time|time:"H:i" }}"}{% if not forloop.last %},{% endif %}{% endfor %}]'
+                    data-bs-toggle="modal" data-bs-target="#bookModal">
+                <i class="bi bi-calendar-plus"></i>
+                {% if card.slot_count == 0 %}Unavailable{% else %}Book consultation{% endif %}
+            </button>
         </div>
-        {% endfor %}
     </div>
-    {% else %}
-    <p class="text-muted-vc text-center mt-3">
-        <i class="bi bi-calendar-x me-1"></i>No available slots found.
-        {% if selected_specialization %}Try a different specialization.{% endif %}
-    </p>
-    {% endif %}
+    {% endfor %}
+</div>
+
+<!-- Empty state shown by client-side filter when nothing matches. -->
+<div id="clientEmpty" class="vc-card mt-4" style="display:none;">
+    <div class="vc-empty">
+        <i class="bi bi-search"></i>
+        <div class="title">No doctors match your filters</div>
+        <div class="subtitle">Adjust the filter bar above or clear the active filters.</div>
+    </div>
+</div>
+
+{% else %}
+<div class="vc-card">
+    <div class="vc-empty">
+        <i class="bi bi-search"></i>
+        <div class="title">No doctors match your filters</div>
+        <div class="subtitle">Try clearing one or more filters to broaden your search.</div>
+        <a href="{% url 'book_appointment' %}" class="btn-vc btn-vc-primary mt-3">
+            <i class="bi bi-arrow-counterclockwise"></i> Reset filters
+        </a>
+    </div>
+</div>
+{% endif %}
+
+<!-- ====================================================================
+     BOOKING MODAL — Action chips for the selected doctor's slots
+     ==================================================================== -->
+<div class="modal fade" id="bookModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h5 class="modal-title"><i class="bi bi-calendar-plus text-vc-primary me-2"></i>Confirm booking</h5>
+                    <small class="text-vc-muted" id="bookSummary"></small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3 p-3"
+                     style="background:var(--vc-surface-2);border-radius:var(--vc-radius-sm);">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <strong id="bookDoctor"></strong>
+                            <div class="text-vc-muted" style="font-size:0.8rem;" id="bookSpec"></div>
+                        </div>
+                        <span class="vc-pill vc-pill-default">
+                            <i class="bi bi-cash-coin" style="font-size:0.7rem;"></i> &#8377;<span id="bookFee"></span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label">Pick a time slot</label>
+                </div>
+                <div id="slotPicker" class="d-flex flex-wrap gap-2 mb-3"></div>
+
+                <form method="post" action="{% url 'book_appointment' %}" id="bookForm">
+                    {% csrf_token %}
+                    <input type="hidden" name="schedule_id" id="bookScheduleId">
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-vc btn-vc-outline" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn-vc btn-vc-primary" id="confirmBookBtn" disabled>
+                    <i class="bi bi-check-lg"></i> Confirm booking
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 {% endblock %}
 
+
 {% block extra_js %}
 <script>
-// Client-side search filter
-document.getElementById('searchBtn').addEventListener('click', function() {
-    const query = document.getElementById('specSearch').value.trim();
-    if (query) {
-        window.location.href = '?specialization=' + encodeURIComponent(query);
-    } else {
-        window.location.href = '{% url "book_appointment" %}';
+'use strict';
+(function () {
+    /* ------------------------------------------------------------------
+       Booking modal: hydrate from the clicked card's data-* attrs.
+       ------------------------------------------------------------------ */
+    var modal        = document.getElementById('bookModal');
+    var slotPicker   = document.getElementById('slotPicker');
+    var scheduleId   = document.getElementById('bookScheduleId');
+    var confirmBtn   = document.getElementById('confirmBookBtn');
+    var bookForm     = document.getElementById('bookForm');
+
+    document.querySelectorAll('.book-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var doctor = btn.dataset.doctor;
+            var spec   = btn.dataset.specialization;
+            var fee    = btn.dataset.fee;
+            var slots = [];
+            try { slots = JSON.parse(btn.dataset.slots || '[]'); }
+            catch (_) { slots = []; }
+
+            document.getElementById('bookDoctor').textContent  = 'Dr. ' + doctor;
+            document.getElementById('bookSpec').textContent    = spec;
+            document.getElementById('bookFee').textContent     = fee;
+            document.getElementById('bookSummary').textContent =
+                slots.length + ' slot' + (slots.length === 1 ? '' : 's') + ' available';
+
+            scheduleId.value = '';
+            confirmBtn.disabled = true;
+            slotPicker.innerHTML = '';
+
+            if (!slots.length) {
+                var empty = document.createElement('div');
+                empty.className = 'text-vc-muted';
+                empty.textContent = 'No slots available.';
+                slotPicker.appendChild(empty);
+                return;
+            }
+
+            slots.forEach(function (s) {
+                var card = document.createElement('div');
+                card.className = 'slot-pick';
+                card.setAttribute('role', 'button');
+                card.setAttribute('tabindex', '0');
+                card.dataset.id = s.id;
+                var dateEl = document.createElement('span');
+                dateEl.className = 'date';
+                dateEl.textContent = s.date;
+                var timeEl = document.createElement('span');
+                timeEl.className = 'time';
+                timeEl.textContent = s.start + ' – ' + s.end;
+                card.appendChild(dateEl);
+                card.appendChild(timeEl);
+                var pick = function () {
+                    document.querySelectorAll('.slot-pick').forEach(function (c) {
+                        c.classList.remove('selected');
+                    });
+                    card.classList.add('selected');
+                    scheduleId.value = s.id;
+                    confirmBtn.disabled = false;
+                };
+                card.addEventListener('click', pick);
+                card.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') { pick(); e.preventDefault(); }
+                });
+                slotPicker.appendChild(card);
+            });
+        });
+    });
+
+    confirmBtn.addEventListener('click', function () {
+        if (scheduleId.value) {
+            bookForm.submit();
+        } else {
+            VC.toast('Please select a slot first.', 'warning');
+        }
+    });
+
+    /* ------------------------------------------------------------------
+       Auto-submit filter on select change for nicer UX. The text
+       location field stays manual to avoid a request on every keystroke.
+       ------------------------------------------------------------------ */
+    var filterForm = document.getElementById('filterForm');
+    ['filterSpec', 'filterFee'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) { el.addEventListener('change', function () { filterForm.submit(); }); }
+    });
+
+    /* ------------------------------------------------------------------
+       Lightweight client-side filter on the rendered grid — applies
+       whenever the user types in the location box. Server-side filters
+       (specialty / fee) are still authoritative on submit, but this lets
+       patients narrow what's already on screen instantly.
+       ------------------------------------------------------------------ */
+    var locInput = document.getElementById('filterLocation');
+    var grid = document.getElementById('doctorsGrid');
+    var clientEmpty = document.getElementById('clientEmpty');
+    if (locInput && grid) {
+        locInput.addEventListener('input', function () {
+            var q = (locInput.value || '').trim().toLowerCase();
+            var visible = 0;
+            grid.querySelectorAll('.doctor-card').forEach(function (card) {
+                var hay = (card.dataset.name + ' ' + card.dataset.specialization).toLowerCase();
+                var hidden = q.length > 0 && hay.indexOf(q) === -1;
+                card.classList.toggle('is-hidden', hidden);
+                if (!hidden) { visible += 1; }
+            });
+            if (clientEmpty) {
+                clientEmpty.style.display = (visible === 0 && q.length > 0) ? '' : 'none';
+            }
+        });
     }
-});
-document.getElementById('specSearch').addEventListener('keypress', function(e) {
-    if (e.key === 'Enter') document.getElementById('searchBtn').click();
-});
+}());
 </script>
 {% endblock %}

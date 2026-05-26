@@ -1,220 +1,313 @@
 """
-Doctor Views - Schedule Management & Medical Record Operations
-===============================================================
-Handles doctor dashboard, schedule configuration, appointment management,
-EHR charting, earnings tracking, and review monitoring.
-"""
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.mixins import LoginRequiredMixin
-from django.contrib import messages
-from django.views import View
-from django.utils import timezone
-from django.db.models import Sum, Count, Avg
-from datetime import datetime
+Doctor Views — Clinical workspace for approved doctors.
+=========================================================
 
+Surface
+-------
+* ``DoctorDashboardView``       – KPI strip, today's appointments,
+                                   filterable appointment matrix
+                                   (Upcoming/Completed/Cancelled), schedule
+                                   grid, reviews summary.
+* ``ScheduleManagementView``    – Add or remove availability slots.
+* ``AppointmentStatusView``     – Transition appointment status with strict
+                                   state-machine validation.
+* ``EHRManagementView``         – Create EHR records for completed
+                                   consultations. Mutability is gated to
+                                   the *assigned* doctor of the appointment.
+
+Security
+--------
+* ``DoctorRequiredMixin`` enforces auth + role + admin-approval status.
+* All write endpoints are POST-only.
+* ``EHRManagementView`` performs an explicit ownership check
+  (``appointment.doctor_id == request.user.doctor_profile.doctor_id``)
+  so even a forged ``appointment_id`` from a different doctor is rejected.
+* All free-text inputs flow through ``forms.py`` cleaners which escape
+  HTML and reject script/iframe payloads.
+"""
+from __future__ import annotations
+
+from django.contrib import messages
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
+from django.db.models import Avg
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views import View
+from django.views.decorators.http import require_POST
+
+from clinic_app.forms import AppointmentStatusForm, EHRForm, ScheduleForm
 from clinic_app.models import (
-    Doctor, Schedule, Appointment, E_Health_Record,
-    Patient, Payment, Review
+    Appointment,
+    Doctor,
+    E_Health_Record,
+    Payment,
+    Review,
+    Schedule,
 )
 
 
+# ---------------------------------------------------------------------------
+# RBAC MIXIN
+# ---------------------------------------------------------------------------
+
 class DoctorRequiredMixin(LoginRequiredMixin):
     """
-    Custom mixin enforcing DOCTOR role access with approval validation.
-    Blocks unapproved doctors from accessing operational views.
+    Allow only authenticated, approved doctors past this point.
+
+    A pending or rejected doctor that somehow obtains a session is forced
+    back to the login page with an explanatory flashed message.
     """
+
     login_url = '/auth/login/'
 
     def dispatch(self, request, *args, **kwargs):
         if not request.user.is_authenticated:
-            messages.error(request, 'Please log in to access the doctor portal.')
+            messages.error(request, 'Please sign in to access the doctor portal.')
             return redirect(self.login_url)
         if request.user.role != 'DOCTOR':
             messages.error(request, 'Access denied. Doctor credentials required.')
             return redirect('login')
         try:
             doctor = request.user.doctor_profile
-            if not doctor.is_approved:
-                messages.warning(request, 'Your account has not been approved yet.')
-                return redirect('login')
         except Doctor.DoesNotExist:
             messages.error(request, 'Doctor profile not found.')
+            return redirect('login')
+        if not doctor.is_approved:
+            messages.warning(
+                request,
+                'Your account has not been approved by the administrator yet.',
+            )
             return redirect('login')
         return super().dispatch(request, *args, **kwargs)
 
 
+# ---------------------------------------------------------------------------
+# DASHBOARD
+# ---------------------------------------------------------------------------
+
 class DoctorDashboardView(DoctorRequiredMixin, View):
     """
-    Clinical Workflow Console - Master queuing board for consultations.
-    Displays scheduled appointments, stats, and quick actions.
+    Clinical workflow console for the logged-in doctor. Displays the
+    today-list, filterable appointment matrix, schedule grid, KPIs, and
+    recent patient reviews.
     """
+
     template_name = 'doctor/dashboard.html'
+    VALID_FILTERS = {'upcoming', 'completed', 'cancelled'}
 
     def get(self, request):
         doctor = request.user.doctor_profile
 
-        # Appointment statistics
-        total_appointments = Appointment.objects.filter(doctor=doctor).count()
-        pending_appointments = Appointment.objects.filter(
-            doctor=doctor, status='PENDING'
+        # ---- KPI strip ----
+        appts = Appointment.objects.filter(doctor=doctor)
+        total_appointments = appts.count()
+        pending_count = appts.filter(status='PENDING').count()
+        confirmed_count = appts.filter(status='CONFIRMED').count()
+        completed_count = appts.filter(status='COMPLETED').count()
+        cancelled_count = appts.filter(status='CANCELLED').count()
+
+        # ---- Filterable matrix (Upcoming / Completed / Cancelled) ----
+        active_filter = request.GET.get('filter', 'upcoming').lower()
+        if active_filter not in self.VALID_FILTERS:
+            active_filter = 'upcoming'
+
+        matrix_qs = appts.select_related('patient__user', 'schedule')
+        if active_filter == 'completed':
+            filtered_appointments = matrix_qs.filter(status='COMPLETED')
+        elif active_filter == 'cancelled':
+            filtered_appointments = matrix_qs.filter(status='CANCELLED')
+        else:  # upcoming
+            filtered_appointments = matrix_qs.filter(
+                status__in=['PENDING', 'CONFIRMED'],
+            ).order_by('appointment_date')
+
+        # ---- Today's appointments (separate panel) ----
+        today = timezone.localdate()
+        todays_appointments = (
+            appts.filter(appointment_date__date=today)
+            .select_related('patient__user', 'schedule')
+            .order_by('schedule__start_time')
         )
-        confirmed_appointments = Appointment.objects.filter(
-            doctor=doctor, status='CONFIRMED'
+
+        # ---- Schedule grid ----
+        upcoming_schedules = (
+            Schedule.objects.filter(doctor=doctor, available_date__gte=today)
+            .order_by('available_date', 'start_time')[:30]
         )
-        completed_appointments = Appointment.objects.filter(
-            doctor=doctor, status='COMPLETED'
-        ).count()
 
-        # Today's appointments
-        today = timezone.now().date()
-        todays_appointments = Appointment.objects.filter(
-            doctor=doctor,
-            appointment_date__date=today
-        ).select_related('patient__user', 'schedule')
+        # ---- Earnings (paid invoices only) ----
+        paid_invoices = Payment.objects.filter(
+            appointment__doctor=doctor,
+            status='PAID',
+        )
+        total_earnings = sum(p.amount for p in paid_invoices)
 
-        # Upcoming schedules
-        upcoming_schedules = Schedule.objects.filter(
-            doctor=doctor,
-            available_date__gte=today
-        ).order_by('available_date', 'start_time')[:10]
-
-        # Earnings summary
-        total_earnings = Payment.objects.filter(
-            appointment__doctor=doctor
-        ).count() * doctor.consultation_fee
-
-        # Reviews
-        reviews = Review.objects.filter(doctor=doctor).order_by('-review_date')[:5]
+        # ---- Reviews summary ----
+        reviews = (
+            Review.objects.filter(doctor=doctor)
+            .select_related('patient__user')
+            .order_by('-review_date')[:5]
+        )
         avg_rating = Review.objects.filter(doctor=doctor).aggregate(
-            avg=Avg('rating')
+            avg=Avg('rating'),
         )['avg']
 
         context = {
             'doctor': doctor,
             'total_appointments': total_appointments,
-            'pending_appointments': pending_appointments,
-            'confirmed_appointments': confirmed_appointments,
-            'completed_count': completed_appointments,
+            'pending_count': pending_count,
+            'confirmed_count': confirmed_count,
+            'completed_count': completed_count,
+            'cancelled_count': cancelled_count,
             'todays_appointments': todays_appointments,
+            'filtered_appointments': filtered_appointments,
+            'active_filter': active_filter,
             'upcoming_schedules': upcoming_schedules,
             'total_earnings': total_earnings,
             'reviews': reviews,
-            'avg_rating': round(avg_rating, 1) if avg_rating else 0,
+            'avg_rating': round(avg_rating, 1) if avg_rating is not None else 0,
         }
         return render(request, self.template_name, context)
 
 
+# ---------------------------------------------------------------------------
+# SCHEDULE MANAGEMENT
+# ---------------------------------------------------------------------------
+
+@method_decorator(require_POST, name='dispatch')
 class ScheduleManagementView(DoctorRequiredMixin, View):
     """
-    Schedule Configuration Interface - Manage availability slots.
-    Allows doctors to add new slots or remove existing ones.
+    Add or delete availability slots for the logged-in doctor.
+
+    Dispatches on the ``action`` POST field (``add_schedule`` /
+    ``delete_schedule``). The add flow goes through ``ScheduleForm`` for
+    validation; the delete flow checks ownership before destroying the row.
     """
 
     def post(self, request):
+        action = request.POST.get('action', '').strip().lower()
         doctor = request.user.doctor_profile
-        action = request.POST.get('action', '').strip()
 
         if action == 'add_schedule':
-            available_date = request.POST.get('available_date', '').strip()
-            start_time = request.POST.get('start_time', '').strip()
-            end_time = request.POST.get('end_time', '').strip()
+            return self._add(request, doctor)
+        if action == 'delete_schedule':
+            return self._delete(request, doctor)
 
-            if not all([available_date, start_time, end_time]):
-                messages.error(request, 'All schedule fields are required.')
-                return redirect('doctor_dashboard')
-
-            try:
-                parsed_date = datetime.strptime(available_date, '%Y-%m-%d').date()
-                parsed_start = datetime.strptime(start_time, '%H:%M').time()
-                parsed_end = datetime.strptime(end_time, '%H:%M').time()
-
-                if parsed_end <= parsed_start:
-                    messages.error(request, 'End time must be after start time.')
-                    return redirect('doctor_dashboard')
-
-                if parsed_date < timezone.now().date():
-                    messages.error(request, 'Cannot add schedule for past dates.')
-                    return redirect('doctor_dashboard')
-
-                Schedule.objects.create(
-                    doctor=doctor,
-                    available_date=parsed_date,
-                    start_time=parsed_start,
-                    end_time=parsed_end
-                )
-                messages.success(request, 'Schedule slot added successfully.')
-
-            except ValueError:
-                messages.error(request, 'Invalid date or time format.')
-
-        elif action == 'delete_schedule':
-            schedule_id = request.POST.get('schedule_id', '').strip()
-            schedule = get_object_or_404(Schedule, schedule_id=schedule_id, doctor=doctor)
-            schedule.delete()
-            messages.success(request, 'Schedule slot removed successfully.')
-
+        messages.error(request, 'Unknown schedule action.')
         return redirect('doctor_dashboard')
 
+    def _add(self, request, doctor: Doctor):
+        form = ScheduleForm(request.POST)
+        if not form.is_valid():
+            for field, errs in form.errors.items():
+                for err in errs:
+                    messages.error(request, f'{field}: {err}')
+            return redirect('doctor_dashboard')
 
-class AppointmentStatusView(DoctorRequiredMixin, View):
-    """
-    Appointment state transition handler.
-    Allows doctors to confirm, complete, or cancel appointments.
-    """
+        schedule = form.save(commit=False)
+        schedule.doctor = doctor
+        schedule.save()
+        messages.success(request, 'Availability slot added.')
+        return redirect('doctor_dashboard')
 
-    def post(self, request, appointment_id):
-        doctor = request.user.doctor_profile
-        appointment = get_object_or_404(
-            Appointment,
-            appointment_id=appointment_id,
-            doctor=doctor
+    def _delete(self, request, doctor: Doctor):
+        schedule_id = request.POST.get('schedule_id', '').strip()
+        # Note: filter by doctor here so a forged ID belonging to another
+        # doctor returns 404 instead of letting the cross-doctor delete go.
+        schedule = get_object_or_404(
+            Schedule, schedule_id=schedule_id, doctor=doctor,
         )
-
-        new_status = request.POST.get('status', '').strip()
-        valid_transitions = {
-            'PENDING': ['CONFIRMED', 'CANCELLED'],
-            'CONFIRMED': ['COMPLETED', 'CANCELLED'],
-        }
-
-        allowed = valid_transitions.get(appointment.status, [])
-        if new_status not in allowed:
+        # Prevent removing a slot that already has an active appointment.
+        active_booked = Appointment.objects.filter(
+            schedule=schedule,
+            status__in=['PENDING', 'CONFIRMED'],
+        ).exists()
+        if active_booked:
             messages.error(
                 request,
-                f'Cannot transition from {appointment.status} to {new_status}.'
+                'Cannot remove a slot that already has an active appointment.',
             )
             return redirect('doctor_dashboard')
 
-        appointment.status = new_status
-        appointment.save()
+        schedule.delete()
+        messages.success(request, 'Slot removed.')
+        return redirect('doctor_dashboard')
+
+
+# ---------------------------------------------------------------------------
+# APPOINTMENT STATUS TRANSITION
+# ---------------------------------------------------------------------------
+
+@method_decorator(require_POST, name='dispatch')
+class AppointmentStatusView(DoctorRequiredMixin, View):
+    """
+    Transition an appointment's status. Strict state-machine enforcement
+    is delegated to ``AppointmentStatusForm``.
+    """
+
+    def post(self, request, appointment_id: int):
+        doctor = request.user.doctor_profile
+        appointment = get_object_or_404(
+            Appointment, appointment_id=appointment_id, doctor=doctor,
+        )
+
+        form = AppointmentStatusForm(
+            request.POST,
+            current_status=appointment.status,
+        )
+        if not form.is_valid():
+            for err in form.errors.get('status', []):
+                messages.error(request, err)
+            return redirect('doctor_dashboard')
+
+        appointment.status = form.cleaned_data['status']
+        appointment.save(update_fields=['status'])
         messages.success(
             request,
-            f'Appointment status updated to {appointment.get_status_display()}.'
+            f'Appointment marked as {appointment.get_status_display()}.',
         )
         return redirect('doctor_dashboard')
 
 
+# ---------------------------------------------------------------------------
+# EHR — write/update with mutability guard
+# ---------------------------------------------------------------------------
+
 class EHRManagementView(DoctorRequiredMixin, View):
     """
-    EHR Charting Engine - Create and manage electronic health records.
-    Allows doctors to add diagnosis and prescriptions for completed appointments.
+    EHR workstation — list existing records and create new ones for
+    completed consultations.
+
+    Mutability guard
+    ----------------
+    The doctor can only attach an EHR to an appointment whose ``doctor``
+    foreign key points to the *same* doctor profile as the logged-in user.
+    The check is enforced via the ``get_object_or_404(... doctor=doctor)``
+    filter; an attempt to write against another doctor's appointment
+    returns 404.
     """
+
     template_name = 'doctor/ehr_management.html'
+
+    # ---- GET ----
 
     def get(self, request):
         doctor = request.user.doctor_profile
 
-        # Get completed appointments without EHR
-        completed_without_ehr = Appointment.objects.filter(
-            doctor=doctor,
-            status='COMPLETED'
-        ).exclude(
-            ehr_record__isnull=False
-        ).select_related('patient__user', 'schedule')
+        completed_without_ehr = (
+            Appointment.objects.filter(doctor=doctor, status='COMPLETED')
+            .filter(ehr_record__isnull=True)
+            .select_related('patient__user', 'schedule')
+            .order_by('-appointment_date')
+        )
 
-        # Existing EHR records
-        existing_ehrs = E_Health_Record.objects.filter(
-            doctor=doctor
-        ).select_related('patient__user', 'appointment').order_by('-appointment__appointment_date')
+        existing_ehrs = (
+            E_Health_Record.objects.filter(doctor=doctor)
+            .select_related('patient__user', 'appointment')
+            .order_by('-appointment__appointment_date')
+        )
 
         context = {
             'doctor': doctor,
@@ -223,38 +316,37 @@ class EHRManagementView(DoctorRequiredMixin, View):
         }
         return render(request, self.template_name, context)
 
+    # ---- POST: create EHR ----
+
+    @transaction.atomic
     def post(self, request):
         doctor = request.user.doctor_profile
-        appointment_id = request.POST.get('appointment_id', '').strip()
-        diagnosis = request.POST.get('diagnosis', '').strip()
-        prescription = request.POST.get('prescription', '').strip()
-
-        if not all([appointment_id, diagnosis, prescription]):
-            messages.error(request, 'All EHR fields are required.')
+        form = EHRForm(request.POST)
+        if not form.is_valid():
+            for field, errs in form.errors.items():
+                for err in errs:
+                    messages.error(request, f'{field}: {err}')
             return redirect('ehr_management')
 
+        # Mutability guard — appointment must belong to *this* doctor
+        # AND be in COMPLETED state AND not already have an EHR.
+        appointment_id = form.cleaned_data['appointment_id']
         appointment = get_object_or_404(
             Appointment,
             appointment_id=appointment_id,
             doctor=doctor,
-            status='COMPLETED'
+            status='COMPLETED',
         )
-
-        # Check if EHR already exists
         if hasattr(appointment, 'ehr_record'):
             messages.error(request, 'EHR record already exists for this appointment.')
             return redirect('ehr_management')
 
-        try:
-            E_Health_Record.objects.create(
-                appointment=appointment,
-                patient=appointment.patient,
-                doctor=doctor,
-                diagnosis=diagnosis,
-                prescription=prescription
-            )
-            messages.success(request, 'Electronic Health Record created successfully.')
-        except Exception as e:
-            messages.error(request, f'Failed to create EHR: {str(e)}')
-
+        E_Health_Record.objects.create(
+            appointment=appointment,
+            patient=appointment.patient,
+            doctor=doctor,
+            diagnosis=form.cleaned_data['diagnosis'],
+            prescription=form.cleaned_data['prescription'],
+        )
+        messages.success(request, 'Electronic Health Record saved.')
         return redirect('ehr_management')

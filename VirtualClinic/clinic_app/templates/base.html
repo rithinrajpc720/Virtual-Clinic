@@ -1,500 +1,959 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en" data-theme="light">
+{% load static %}<!DOCTYPE html>
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Virtual Clinic — Premium Healthcare Information System">
+
+    {# Security headers reinforced at the markup layer (defence in depth). #}
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <meta name="referrer" content="same-origin">
+
     <title>{% block title %}Virtual Clinic{% endblock %}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
-    <script>
-        /* Persistent Theme State - Prevents flash of wrong theme */
-        (function() {
-            const saved = localStorage.getItem('theme');
-            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            const theme = saved || (prefersDark ? 'dark' : 'light');
-            document.documentElement.setAttribute('data-theme', theme);
-        })();
-    </script>
+
+    {# ------------------------------------------------------------------ #}
+    {# 3rd-party CSS                                                       #}
+    {# ------------------------------------------------------------------ #}
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+
+    {# ------------------------------------------------------------------ #}
+    {# Design token system + global UI primitives                          #}
+    {# ------------------------------------------------------------------ #}
+    <style>
+    :root {
+        /* Brand palette */
+        --vc-primary:        #1E3A8A;
+        --vc-primary-600:    #1E40AF;
+        --vc-primary-50:     #EEF2FF;
+        --vc-secondary:      #0D9488;
+        --vc-secondary-600:  #0F766E;
+        --vc-secondary-50:   #F0FDFA;
+
+        /* Surfaces */
+        --vc-bg:             #F8FAFC;
+        --vc-surface:        #FFFFFF;
+        --vc-surface-2:      #F1F5F9;
+
+        /* Text */
+        --vc-text:           #0F172A;
+        --vc-text-muted:     #64748B;
+        --vc-text-faint:     #94A3B8;
+
+        /* Lines & shadows */
+        --vc-border:         #E2E8F0;
+        --vc-border-strong:  #CBD5E1;
+        --vc-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+        --vc-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+        --vc-shadow-md: 0 4px 16px rgba(15, 23, 42, 0.06), 0 2px 4px rgba(15, 23, 42, 0.04);
+        --vc-shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.04);
+
+        /* Status */
+        --vc-success:        #059669;
+        --vc-success-bg:     #D1FAE5;
+        --vc-warning:        #D97706;
+        --vc-warning-bg:     #FEF3C7;
+        --vc-danger:         #DC2626;
+        --vc-danger-bg:      #FEE2E2;
+        --vc-info:           #0284C7;
+        --vc-info-bg:        #DBEAFE;
+
+        /* Layout */
+        --vc-sidebar-w: 260px;
+        --vc-navbar-h: 64px;
+        --vc-radius-sm: 8px;
+        --vc-radius:    12px;
+        --vc-radius-lg: 16px;
+        --vc-radius-xl: 20px;
+
+        /* Motion — subtle, professional, never above 0.2s */
+        --vc-ease: 0.2s ease-in-out;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+        margin: 0;
+        background: var(--vc-bg);
+        color: var(--vc-text);
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+    }
+    a { text-decoration: none; color: inherit; }
+    a:hover { color: var(--vc-primary); }
+
+    /* ------------------------------------------------------------------
+       APP SHELL — Sidebar + Topbar + Content
+       ------------------------------------------------------------------ */
+    .vc-app { display: flex; min-height: 100vh; }
+
+    /* ---- Sidebar (sticky, glassmorphic) ---- */
+    .vc-sidebar {
+        width: var(--vc-sidebar-w);
+        flex-shrink: 0;
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: saturate(160%) blur(14px);
+        -webkit-backdrop-filter: saturate(160%) blur(14px);
+        border-right: 1px solid var(--vc-border);
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        z-index: 1030;
+        display: flex;
+        flex-direction: column;
+    }
+    .vc-sidebar-brand {
+        height: var(--vc-navbar-h);
+        display: flex; align-items: center; gap: 10px;
+        padding: 0 1.25rem;
+        border-bottom: 1px solid var(--vc-border);
+        font-weight: 800;
+        font-size: 1.05rem;
+        letter-spacing: -0.01em;
+        color: var(--vc-primary);
+    }
+    .vc-sidebar-brand .brand-mark {
+        width: 32px; height: 32px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, var(--vc-primary), var(--vc-secondary));
+        display: flex; align-items: center; justify-content: center;
+        color: #fff;
+        box-shadow: 0 4px 12px rgba(30, 58, 138, 0.25);
+    }
+    .vc-sidebar-section {
+        padding: 1rem 0.75rem;
+        flex: 1;
+        overflow-y: auto;
+    }
+    .vc-sidebar-label {
+        text-transform: uppercase;
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        color: var(--vc-text-faint);
+        font-weight: 600;
+        padding: 0.5rem 0.75rem 0.35rem;
+    }
+    .vc-nav-link {
+        display: flex; align-items: center; gap: 12px;
+        padding: 0.65rem 0.85rem;
+        border-radius: var(--vc-radius);
+        color: var(--vc-text-muted);
+        font-weight: 500;
+        font-size: 0.875rem;
+        transition: background var(--vc-ease), color var(--vc-ease);
+        position: relative;
+    }
+    .vc-nav-link i { font-size: 1.05rem; width: 20px; text-align: center; }
+    .vc-nav-link:hover {
+        background: var(--vc-primary-50);
+        color: var(--vc-primary);
+    }
+    .vc-nav-link.active {
+        background: linear-gradient(90deg, rgba(30, 58, 138, 0.08), rgba(13, 148, 136, 0.04));
+        color: var(--vc-primary);
+        font-weight: 600;
+    }
+    .vc-nav-link.active::before {
+        content: '';
+        position: absolute;
+        left: 0; top: 25%; bottom: 25%;
+        width: 3px;
+        background: var(--vc-primary);
+        border-radius: 0 3px 3px 0;
+    }
+    .vc-sidebar-footer {
+        padding: 0.85rem;
+        border-top: 1px solid var(--vc-border);
+        background: var(--vc-surface);
+    }
+
+    /* ---- Main + Topbar ---- */
+    .vc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .vc-topbar {
+        height: var(--vc-navbar-h);
+        background: rgba(255, 255, 255, 0.85);
+        backdrop-filter: saturate(160%) blur(14px);
+        -webkit-backdrop-filter: saturate(160%) blur(14px);
+        border-bottom: 1px solid var(--vc-border);
+        position: sticky;
+        top: 0;
+        z-index: 1020;
+        display: flex; align-items: center;
+        padding: 0 1.5rem;
+        gap: 1rem;
+    }
+    .vc-topbar-toggle {
+        display: none;
+        background: transparent;
+        border: 1px solid var(--vc-border);
+        border-radius: var(--vc-radius-sm);
+        width: 38px; height: 38px;
+        align-items: center; justify-content: center;
+        color: var(--vc-text);
+        cursor: pointer;
+    }
+    .vc-topbar-title {
+        font-size: 1.1rem;
+        font-weight: 700;
+        color: var(--vc-text);
+        margin: 0;
+        letter-spacing: -0.01em;
+    }
+    .vc-topbar-spacer { flex: 1; }
+
+    .vc-icon-btn {
+        position: relative;
+        background: transparent;
+        border: 1px solid var(--vc-border);
+        border-radius: var(--vc-radius-sm);
+        width: 38px; height: 38px;
+        display: inline-flex; align-items: center; justify-content: center;
+        color: var(--vc-text-muted);
+        transition: background var(--vc-ease), color var(--vc-ease);
+        cursor: pointer;
+    }
+    .vc-icon-btn:hover {
+        background: var(--vc-surface-2);
+        color: var(--vc-primary);
+    }
+    .vc-icon-btn .vc-badge-dot {
+        position: absolute;
+        top: 6px; right: 6px;
+        min-width: 16px; height: 16px;
+        padding: 0 4px;
+        background: var(--vc-danger);
+        color: #fff;
+        border-radius: 999px;
+        font-size: 0.65rem;
+        font-weight: 700;
+        display: inline-flex; align-items: center; justify-content: center;
+        border: 2px solid #fff;
+    }
+
+    /* ---- User chip / dropdown ---- */
+    .vc-user-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 12px 6px 6px;
+        border-radius: 999px;
+        background: var(--vc-surface);
+        border: 1px solid var(--vc-border);
+        cursor: pointer;
+        transition: box-shadow var(--vc-ease), border-color var(--vc-ease);
+    }
+    .vc-user-chip:hover { box-shadow: var(--vc-shadow-sm); border-color: var(--vc-border-strong); }
+    .vc-user-avatar {
+        width: 30px; height: 30px;
+        border-radius: 50%;
+        background: linear-gradient(135deg, var(--vc-primary), var(--vc-secondary));
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.78rem;
+        display: inline-flex; align-items: center; justify-content: center;
+    }
+    .vc-user-meta { line-height: 1.1; }
+    .vc-user-meta .name { font-weight: 600; font-size: 0.82rem; color: var(--vc-text); display: block; }
+    .vc-user-meta .role { font-size: 0.7rem; color: var(--vc-text-faint); text-transform: uppercase; letter-spacing: 0.05em; }
+
+    /* ---- Content area ---- */
+    .vc-content { flex: 1; padding: 1.75rem 1.75rem 3rem; max-width: 100%; }
+    @media (max-width: 991.98px) {
+        .vc-sidebar {
+            position: fixed;
+            transform: translateX(-100%);
+            transition: transform var(--vc-ease);
+            box-shadow: var(--vc-shadow-lg);
+        }
+        .vc-sidebar.show { transform: translateX(0); }
+        .vc-topbar-toggle { display: inline-flex; }
+        .vc-content { padding: 1.25rem; }
+    }
+
+    /* ------------------------------------------------------------------
+       PRIMITIVES (cards, KPIs, buttons, pills, tables, segmented tabs)
+       ------------------------------------------------------------------ */
+
+    .vc-card {
+        background: var(--vc-surface);
+        border: 1px solid var(--vc-border);
+        border-radius: var(--vc-radius-lg);
+        box-shadow: var(--vc-shadow-xs);
+        padding: 1.25rem;
+        transition: box-shadow var(--vc-ease), transform var(--vc-ease);
+    }
+    .vc-card-hover:hover { box-shadow: var(--vc-shadow-md); transform: translateY(-2px); }
+    .vc-card-header {
+        display: flex; align-items: center; justify-content: space-between;
+        margin-bottom: 1rem;
+        padding-bottom: 0.85rem;
+        border-bottom: 1px solid var(--vc-border);
+    }
+    .vc-card-title {
+        margin: 0;
+        font-size: 0.95rem;
+        font-weight: 700;
+        color: var(--vc-text);
+        letter-spacing: -0.01em;
+    }
+    .vc-card-subtitle { font-size: 0.78rem; color: var(--vc-text-muted); margin: 2px 0 0; }
+
+    /* KPI metric tiles */
+    .vc-kpi {
+        background: var(--vc-surface);
+        border: 1px solid var(--vc-border);
+        border-radius: var(--vc-radius-lg);
+        padding: 1.1rem 1.25rem;
+        position: relative;
+        overflow: hidden;
+        transition: box-shadow var(--vc-ease), transform var(--vc-ease), border-color var(--vc-ease);
+    }
+    .vc-kpi:hover { box-shadow: var(--vc-shadow-md); transform: translateY(-2px); border-color: var(--vc-border-strong); }
+    .vc-kpi-icon {
+        width: 40px; height: 40px;
+        border-radius: 10px;
+        display: inline-flex; align-items: center; justify-content: center;
+        font-size: 1.15rem;
+    }
+    .vc-kpi-icon.primary   { background: var(--vc-primary-50);   color: var(--vc-primary); }
+    .vc-kpi-icon.secondary { background: var(--vc-secondary-50); color: var(--vc-secondary); }
+    .vc-kpi-icon.success   { background: var(--vc-success-bg);   color: var(--vc-success); }
+    .vc-kpi-icon.warning   { background: var(--vc-warning-bg);   color: var(--vc-warning); }
+    .vc-kpi-icon.danger    { background: var(--vc-danger-bg);    color: var(--vc-danger); }
+    .vc-kpi-label {
+        font-size: 0.75rem;
+        color: var(--vc-text-muted);
+        font-weight: 500;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-top: 0.65rem;
+    }
+    .vc-kpi-value {
+        font-size: 1.85rem;
+        font-weight: 800;
+        color: var(--vc-text);
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        margin-top: 2px;
+    }
+    .vc-kpi-sub { margin-top: 0.5rem; font-size: 0.75rem; color: var(--vc-text-muted); display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+    .vc-kpi-sub .pip {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 0.7rem;
+    }
+    .vc-kpi-sub .pip.success { background: var(--vc-success-bg); color: var(--vc-success); }
+    .vc-kpi-sub .pip.warning { background: var(--vc-warning-bg); color: var(--vc-warning); }
+    .vc-kpi-sub .pip.danger  { background: var(--vc-danger-bg);  color: var(--vc-danger); }
+
+    /* Buttons */
+    .btn-vc {
+        font-weight: 600;
+        font-size: 0.85rem;
+        padding: 0.5rem 1rem;
+        border-radius: var(--vc-radius-sm);
+        border: 1px solid transparent;
+        transition: background var(--vc-ease), color var(--vc-ease), box-shadow var(--vc-ease), border-color var(--vc-ease);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        text-decoration: none;
+        cursor: pointer;
+        line-height: 1.2;
+    }
+    .btn-vc-primary   { background: var(--vc-primary);   color: #fff; }
+    .btn-vc-primary:hover   { background: var(--vc-primary-600);   color: #fff; box-shadow: 0 4px 12px rgba(30, 58, 138, 0.25); }
+    .btn-vc-secondary { background: var(--vc-secondary); color: #fff; }
+    .btn-vc-secondary:hover { background: var(--vc-secondary-600); color: #fff; box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25); }
+    .btn-vc-success   { background: var(--vc-success);   color: #fff; }
+    .btn-vc-success:hover   { background: #047857; color: #fff; }
+    .btn-vc-danger    { background: var(--vc-danger);    color: #fff; }
+    .btn-vc-danger:hover    { background: #B91C1C; color: #fff; }
+    .btn-vc-outline   { background: transparent; color: var(--vc-text); border-color: var(--vc-border-strong); }
+    .btn-vc-outline:hover   { background: var(--vc-surface-2); color: var(--vc-primary); border-color: var(--vc-primary); }
+    .btn-vc-ghost     { background: transparent; color: var(--vc-text-muted); border-color: transparent; }
+    .btn-vc-ghost:hover     { background: var(--vc-surface-2); color: var(--vc-primary); }
+    .btn-vc-sm { padding: 0.35rem 0.75rem; font-size: 0.78rem; }
+    .btn-vc-lg { padding: 0.7rem 1.4rem; font-size: 0.95rem; }
+    .btn-vc:disabled,
+    .btn-vc[disabled] { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+
+    /* Status pills */
+    .vc-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.18rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        line-height: 1.4;
+    }
+    .vc-pill::before {
+        content: '';
+        width: 6px; height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+        opacity: 0.7;
+    }
+    .vc-pill-pending   { background: var(--vc-warning-bg); color: var(--vc-warning); }
+    .vc-pill-confirmed { background: var(--vc-info-bg);    color: var(--vc-info); }
+    .vc-pill-completed { background: var(--vc-success-bg); color: var(--vc-success); }
+    .vc-pill-cancelled { background: var(--vc-danger-bg);  color: var(--vc-danger); }
+    .vc-pill-approved  { background: var(--vc-success-bg); color: var(--vc-success); }
+    .vc-pill-rejected  { background: var(--vc-danger-bg);  color: var(--vc-danger); }
+    .vc-pill-default   { background: var(--vc-surface-2);  color: var(--vc-text-muted); }
+    .vc-pill-paid      { background: var(--vc-success-bg); color: var(--vc-success); }
+    .vc-pill-refunded  { background: var(--vc-info-bg);    color: var(--vc-info); }
+
+    /* Form controls */
+    .form-label { font-weight: 600; color: var(--vc-text); font-size: 0.8rem; margin-bottom: 0.35rem; }
+    .form-control, .form-select {
+        background: var(--vc-surface);
+        border: 1px solid var(--vc-border);
+        color: var(--vc-text);
+        border-radius: var(--vc-radius-sm);
+        padding: 0.55rem 0.85rem;
+        font-size: 0.875rem;
+        transition: border-color var(--vc-ease), box-shadow var(--vc-ease);
+    }
+    .form-control:focus, .form-select:focus {
+        background: var(--vc-surface);
+        border-color: var(--vc-primary);
+        color: var(--vc-text);
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.12);
+    }
+    .form-control.is-invalid, .form-select.is-invalid { border-color: var(--vc-danger); }
+    .form-control.is-invalid:focus { box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18); }
+    .invalid-feedback {
+        display: none;
+        color: var(--vc-danger);
+        font-size: 0.75rem;
+        margin-top: 0.25rem;
+    }
+    .form-control.is-invalid ~ .invalid-feedback,
+    .form-select.is-invalid   ~ .invalid-feedback,
+    .input-group .form-control.is-invalid ~ .invalid-feedback,
+    .is-invalid + .invalid-feedback { display: block; }
+    .form-control::placeholder { color: var(--vc-text-faint); }
+    .input-group-text {
+        background: var(--vc-surface-2);
+        border: 1px solid var(--vc-border);
+        color: var(--vc-text-muted);
+        font-size: 0.85rem;
+    }
+
+    /* Tables */
+    .vc-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+    .vc-table thead th {
+        background: var(--vc-surface-2);
+        color: var(--vc-text-muted);
+        font-size: 0.72rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        padding: 0.7rem 1rem;
+        border: none;
+        text-align: left;
+    }
+    .vc-table thead th:first-child { border-top-left-radius: var(--vc-radius-sm); }
+    .vc-table thead th:last-child  { border-top-right-radius: var(--vc-radius-sm); }
+    .vc-table tbody td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid var(--vc-border);
+        vertical-align: middle;
+        font-size: 0.85rem;
+        color: var(--vc-text);
+    }
+    .vc-table tbody tr:last-child td { border-bottom: none; }
+    .vc-table tbody tr { transition: background var(--vc-ease); }
+    .vc-table tbody tr:hover { background: var(--vc-surface-2); }
+
+    /* Segmented tabs / toggle */
+    .vc-segmented {
+        display: inline-flex;
+        background: var(--vc-surface-2);
+        border-radius: var(--vc-radius-sm);
+        padding: 4px;
+        gap: 2px;
+        border: 1px solid var(--vc-border);
+    }
+    .vc-segmented .vc-seg-btn {
+        flex: 1;
+        background: transparent;
+        border: none;
+        padding: 0.5rem 1rem;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--vc-text-muted);
+        cursor: pointer;
+        transition: background var(--vc-ease), color var(--vc-ease), box-shadow var(--vc-ease);
+        white-space: nowrap;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+    }
+    .vc-segmented .vc-seg-btn:hover { color: var(--vc-text); }
+    .vc-segmented .vc-seg-btn.active {
+        background: var(--vc-surface);
+        color: var(--vc-primary);
+        box-shadow: var(--vc-shadow-sm);
+    }
+    .vc-segmented.vc-segmented-block { display: flex; width: 100%; }
+
+    /* Page header */
+    .vc-page-header {
+        display: flex; align-items: flex-start; justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin-bottom: 1.5rem;
+    }
+    .vc-page-title {
+        font-size: 1.5rem;
+        font-weight: 800;
+        color: var(--vc-text);
+        margin: 0;
+        letter-spacing: -0.02em;
+    }
+    .vc-page-subtitle { color: var(--vc-text-muted); margin: 0.25rem 0 0; font-size: 0.875rem; }
+
+    /* Empty state */
+    .vc-empty { text-align: center; padding: 2.5rem 1rem; color: var(--vc-text-muted); }
+    .vc-empty i { font-size: 2.5rem; color: var(--vc-text-faint); margin-bottom: 0.75rem; display: block; }
+    .vc-empty .title { font-weight: 600; color: var(--vc-text); margin-bottom: 0.25rem; }
+    .vc-empty .subtitle { font-size: 0.85rem; }
+
+    /* Modals */
+    .modal-content {
+        background: var(--vc-surface);
+        border: 1px solid var(--vc-border);
+        border-radius: var(--vc-radius-lg);
+        box-shadow: var(--vc-shadow-lg);
+    }
+    .modal-header { border-bottom: 1px solid var(--vc-border); padding: 1.1rem 1.25rem; }
+    .modal-footer { border-top: 1px solid var(--vc-border); padding: 1rem 1.25rem; }
+    .modal-title  { font-weight: 700; font-size: 1rem; }
+    .modal-body   { padding: 1.25rem; }
+
+    /* Dropdown overrides */
+    .dropdown-menu {
+        border: 1px solid var(--vc-border);
+        border-radius: var(--vc-radius);
+        box-shadow: var(--vc-shadow-lg);
+        padding: 0.5rem;
+        min-width: 220px;
+    }
+    .dropdown-item {
+        border-radius: 6px;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.85rem;
+        color: var(--vc-text);
+        display: flex; align-items: center; gap: 0.6rem;
+        transition: background var(--vc-ease);
+    }
+    .dropdown-item:hover { background: var(--vc-surface-2); color: var(--vc-primary); }
+    .dropdown-divider { border-color: var(--vc-border); }
+
+    /* Toast container — anchored top-right */
+    .vc-toast-container {
+        position: fixed;
+        top: 80px;
+        right: 24px;
+        z-index: 2000;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-width: 360px;
+    }
+    .vc-toast {
+        background: var(--vc-surface);
+        border: 1px solid var(--vc-border);
+        border-left: 4px solid var(--vc-primary);
+        border-radius: var(--vc-radius);
+        box-shadow: var(--vc-shadow-lg);
+        padding: 0.85rem 1rem;
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        animation: toastIn 0.3s ease-out;
+        font-size: 0.85rem;
+        color: var(--vc-text);
+    }
+    .vc-toast.success           { border-left-color: var(--vc-success); }
+    .vc-toast.warning           { border-left-color: var(--vc-warning); }
+    .vc-toast.error,
+    .vc-toast.danger            { border-left-color: var(--vc-danger); }
+    .vc-toast.info              { border-left-color: var(--vc-info); }
+    .vc-toast .vc-toast-icon    { font-size: 1.1rem; flex-shrink: 0; margin-top: 1px; }
+    .vc-toast.success .vc-toast-icon { color: var(--vc-success); }
+    .vc-toast.warning .vc-toast-icon { color: var(--vc-warning); }
+    .vc-toast.error   .vc-toast-icon,
+    .vc-toast.danger  .vc-toast-icon { color: var(--vc-danger); }
+    .vc-toast.info    .vc-toast-icon { color: var(--vc-info); }
+    .vc-toast .vc-toast-body    { flex: 1; line-height: 1.4; }
+    .vc-toast .vc-toast-close   {
+        background: transparent;
+        border: none;
+        color: var(--vc-text-faint);
+        cursor: pointer;
+        padding: 0;
+        font-size: 1rem;
+        line-height: 1;
+    }
+    .vc-toast .vc-toast-close:hover { color: var(--vc-text); }
+    .vc-toast.fade-out { animation: toastOut 0.25s ease-in forwards; }
+    @keyframes toastIn  { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+    @keyframes toastOut { to   { opacity: 0; transform: translateX(20px); } }
+
+    /* Subtle page-load fade-in */
+    @keyframes fadeInUp {
+        from { opacity: 0; transform: translateY(10px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+    .vc-fade-in { animation: fadeInUp 0.3s ease-out; }
+
+    /* Print posture for the EHR vault */
+    @media print {
+        .vc-sidebar, .vc-topbar, .vc-toast-container, .vc-no-print { display: none !important; }
+        .vc-content { padding: 0 !important; }
+        .vc-card { box-shadow: none; border-color: #999; break-inside: avoid; }
+        body { background: #fff; }
+    }
+
+    /* Auth shell */
+    body.vc-auth-body { background: var(--vc-bg); }
+    .vc-auth-shell { min-height: 100vh; }
+
+    /* Utility colours */
+    .text-vc-muted     { color: var(--vc-text-muted) !important; }
+    .text-vc-primary   { color: var(--vc-primary) !important; }
+    .text-vc-secondary { color: var(--vc-secondary) !important; }
+    .text-vc-warning   { color: var(--vc-warning) !important; }
+    .text-vc-danger    { color: var(--vc-danger)  !important; }
+    .bg-vc-surface     { background: var(--vc-surface) !important; }
+    .bg-vc-surface-2   { background: var(--vc-surface-2) !important; }
+    .border-vc         { border-color: var(--vc-border) !important; }
+    </style>
+    {% block extra_css %}{% endblock %}
 </head>
-<body>
-<style>
+<body class="{% block body_class %}{% endblock %}">
 
-/* ===== DESIGN TOKEN SYSTEM ===== */
-:root, [data-theme="light"] {
-    --bg-primary: #FAFAFA;
-    --bg-card: #FFFFFF;
-    --text-primary: #1E293B;
-    --text-secondary: #64748B;
-    --accent-primary: #0EA5E9;
-    --accent-hover: #0284C7;
-    --border-color: rgba(0, 0, 0, 0.05);
-    --shadow-sm: 0 1px 3px rgba(0,0,0,0.08);
-    --shadow-md: 0 4px 12px rgba(0,0,0,0.1);
-    --shadow-lg: 0 10px 25px rgba(0,0,0,0.12);
-    --nav-bg: rgba(255, 255, 255, 0.75);
-    --badge-success: #10B981;
-    --badge-warning: #F59E0B;
-    --badge-danger: #EF4444;
-    --badge-info: #06B6D4;
-    --input-bg: #FFFFFF;
-    --input-border: #E2E8F0;
-}
-[data-theme="dark"] {
-    --bg-primary: #0F172A;
-    --bg-card: #1E293B;
-    --text-primary: #E2E8F0;
-    --text-secondary: #94A3B8;
-    --accent-primary: #38BDF8;
-    --accent-hover: #7DD3FC;
-    --border-color: rgba(255, 255, 255, 0.1);
-    --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
-    --shadow-md: 0 4px 12px rgba(0,0,0,0.4);
-    --shadow-lg: 0 10px 25px rgba(0,0,0,0.5);
-    --nav-bg: rgba(15, 23, 42, 0.8);
-    --badge-success: #34D399;
-    --badge-warning: #FBBF24;
-    --badge-danger: #F87171;
-    --badge-info: #22D3EE;
-    --input-bg: #334155;
-    --input-border: #475569;
-}
-
-/* ===== GLOBAL RESET & BODY ===== */
-* { transition: background-color 0.3s ease, color 0.2s ease, border-color 0.3s ease; }
-body {
-    background-color: var(--bg-primary);
-    color: var(--text-primary);
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    min-height: 100vh;
-}
-
-/* ===== GLASSMORPHISM NAVBAR ===== */
-.navbar-glass {
-    background: var(--nav-bg);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border-color);
-    box-shadow: var(--shadow-sm);
-    position: sticky;
-    top: 0;
-    z-index: 1050;
-}
-.navbar-glass .navbar-brand {
-    font-weight: 700;
-    color: var(--accent-primary);
-    font-size: 1.3rem;
-}
-.navbar-glass .nav-link {
-    color: var(--text-primary);
-    font-weight: 500;
-    padding: 0.5rem 1rem;
-    border-radius: 8px;
-    transition: all 0.3s ease-in-out;
-}
-.navbar-glass .nav-link:hover {
-    background: var(--border-color);
-    color: var(--accent-primary);
-}
-
-/* ===== THEME TOGGLE BUTTON ===== */
-.theme-toggle {
-    background: var(--border-color);
-    border: 1px solid var(--border-color);
-    border-radius: 50%;
-    width: 40px; height: 40px;
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer;
-    transition: all 0.3s ease-in-out;
-    color: var(--text-primary);
-    font-size: 1.1rem;
-}
-.theme-toggle:hover {
-    transform: scale(1.1);
-    box-shadow: var(--shadow-md);
-    background: var(--accent-primary);
-    color: #fff;
-}
-
-/* ===== CARDS & CONTAINERS ===== */
-.vc-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 16px;
-    padding: 1.5rem;
-    box-shadow: var(--shadow-sm);
-    transition: all 0.3s ease-in-out;
-}
-.vc-card:hover {
-    transform: scale(1.02);
-    box-shadow: var(--shadow-lg);
-}
-.vc-stat-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 16px;
-    padding: 1.5rem;
-    text-align: center;
-    box-shadow: var(--shadow-sm);
-    transition: all 0.3s ease-in-out;
-}
-.vc-stat-card:hover {
-    transform: translateY(-4px);
-    box-shadow: var(--shadow-lg);
-}
-.vc-stat-card .stat-number {
-    font-size: 2.2rem;
-    font-weight: 800;
-    color: var(--accent-primary);
-}
-.vc-stat-card .stat-label {
-    color: var(--text-secondary);
-    font-size: 0.85rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-top: 0.25rem;
-}
-
-/* ===== FORM CONTROLS ===== */
-.form-control, .form-select {
-    background-color: var(--input-bg);
-    border: 1px solid var(--input-border);
-    color: var(--text-primary);
-    border-radius: 10px;
-    padding: 0.65rem 1rem;
-    transition: all 0.3s ease-in-out;
-}
-.form-control:focus, .form-select:focus {
-    background-color: var(--input-bg);
-    border-color: var(--accent-primary);
-    color: var(--text-primary);
-    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.15);
-}
-.form-label {
-    font-weight: 600;
-    color: var(--text-primary);
-    font-size: 0.875rem;
-    margin-bottom: 0.4rem;
-}
-
-/* ===== BUTTONS ===== */
-.btn-vc-primary {
-    background: var(--accent-primary);
-    color: #fff;
-    border: none;
-    border-radius: 10px;
-    padding: 0.6rem 1.5rem;
-    font-weight: 600;
-    transition: all 0.3s ease-in-out;
-}
-.btn-vc-primary:hover {
-    background: var(--accent-hover);
-    color: #fff;
-    transform: scale(1.02);
-    box-shadow: 0 10px 20px rgba(14, 165, 233, 0.25);
-}
-.btn-vc-danger {
-    background: var(--badge-danger);
-    color: #fff;
-    border: none;
-    border-radius: 10px;
-    padding: 0.6rem 1.5rem;
-    font-weight: 600;
-    transition: all 0.3s ease-in-out;
-}
-.btn-vc-danger:hover {
-    background: #DC2626;
-    color: #fff;
-    transform: scale(1.02);
-}
-.btn-vc-success {
-    background: var(--badge-success);
-    color: #fff;
-    border: none;
-    border-radius: 10px;
-    padding: 0.6rem 1.5rem;
-    font-weight: 600;
-    transition: all 0.3s ease-in-out;
-}
-.btn-vc-success:hover {
-    background: #059669;
-    color: #fff;
-    transform: scale(1.02);
-}
-
-/* ===== STATUS BADGES ===== */
-.badge-status {
-    padding: 0.35rem 0.85rem;
-    border-radius: 20px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-}
-.badge-pending { background: rgba(245, 158, 11, 0.15); color: var(--badge-warning); }
-.badge-confirmed { background: rgba(6, 182, 212, 0.15); color: var(--badge-info); }
-.badge-completed { background: rgba(16, 185, 129, 0.15); color: var(--badge-success); }
-.badge-cancelled { background: rgba(239, 68, 68, 0.15); color: var(--badge-danger); }
-.badge-approved { background: rgba(16, 185, 129, 0.15); color: var(--badge-success); }
-.badge-rejected { background: rgba(239, 68, 68, 0.15); color: var(--badge-danger); }
-
-/* ===== TIME SLOT BADGES ===== */
-.slot-available {
-    display: inline-block;
-    padding: 0.5rem 1rem;
-    border: 2px solid var(--accent-primary);
-    border-radius: 12px;
-    color: var(--accent-primary);
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.3s ease-in-out;
-    margin: 0.25rem;
-}
-.slot-available:hover {
-    background: var(--accent-primary);
-    color: #fff;
-    transform: scale(1.05);
-    box-shadow: 0 4px 12px rgba(14, 165, 233, 0.3);
-}
-.slot-booked {
-    display: inline-block;
-    padding: 0.5rem 1rem;
-    border: 2px solid var(--badge-danger);
-    border-radius: 12px;
-    color: var(--badge-danger);
-    font-weight: 600;
-    text-decoration: line-through;
-    opacity: 0.6;
-    margin: 0.25rem;
-    cursor: not-allowed;
-}
-
-/* ===== TIMELINE (EHR) ===== */
-.ehr-timeline {
-    position: relative;
-    padding-left: 2rem;
-}
-.ehr-timeline::before {
-    content: '';
-    position: absolute;
-    left: 8px;
-    top: 0; bottom: 0;
-    width: 3px;
-    background: linear-gradient(to bottom, var(--accent-primary), transparent);
-    border-radius: 3px;
-}
-.ehr-timeline-item {
-    position: relative;
-    margin-bottom: 1.5rem;
-    padding: 1.25rem;
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 12px;
-    transition: all 0.3s ease-in-out;
-}
-.ehr-timeline-item::before {
-    content: '';
-    position: absolute;
-    left: -1.65rem;
-    top: 1.5rem;
-    width: 12px; height: 12px;
-    background: var(--accent-primary);
-    border-radius: 50%;
-    border: 3px solid var(--bg-primary);
-}
-.ehr-timeline-item:hover {
-    transform: scale(1.01);
-    box-shadow: var(--shadow-md);
-}
-
-/* ===== ANIMATIONS ===== */
-@keyframes fadeInUp {
-    from { opacity: 0; transform: translateY(15px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-@keyframes shimmer {
-    0% { background-position: -200% 0; }
-    100% { background-position: 200% 0; }
-}
-.animate-in {
-    animation: fadeInUp 0.5s ease-out forwards;
-}
-.skeleton-loader {
-    background: linear-gradient(90deg, var(--border-color) 25%, var(--bg-card) 50%, var(--border-color) 75%);
-    background-size: 200% 100%;
-    animation: shimmer 1.5s infinite;
-    border-radius: 8px;
-    height: 1rem;
-    margin-bottom: 0.5rem;
-}
-
-/* ===== STAR RATING ===== */
-.star-rating { display: inline-flex; flex-direction: row-reverse; gap: 2px; }
-.star-rating input { display: none; }
-.star-rating label {
-    font-size: 1.5rem;
-    color: var(--input-border);
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-.star-rating input:checked ~ label,
-.star-rating label:hover,
-.star-rating label:hover ~ label {
-    color: #FBBF24;
-    transform: scale(1.1);
-}
-
-/* ===== TABLES ===== */
-.vc-table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-}
-.vc-table thead th {
-    background: var(--border-color);
-    color: var(--text-secondary);
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    padding: 0.85rem 1rem;
-    border: none;
-}
-.vc-table tbody td {
-    padding: 0.85rem 1rem;
-    border-bottom: 1px solid var(--border-color);
-    vertical-align: middle;
-}
-.vc-table tbody tr:hover {
-    background: var(--border-color);
-}
-
-/* ===== MODAL OVERRIDES ===== */
-.modal-content {
-    background: var(--bg-card);
-    border: 1px solid var(--border-color);
-    border-radius: 16px;
-}
-.modal-header { border-bottom: 1px solid var(--border-color); }
-.modal-footer { border-top: 1px solid var(--border-color); }
-
-/* ===== ALERTS ===== */
-.vc-alert {
-    border-radius: 12px;
-    border: none;
-    padding: 0.85rem 1.25rem;
-    font-weight: 500;
-    animation: fadeInUp 0.3s ease-out;
-}
-
-/* ===== MISC ===== */
-.text-muted-vc { color: var(--text-secondary); }
-.page-header {
-    font-size: 1.75rem;
-    font-weight: 800;
-    color: var(--text-primary);
-    margin-bottom: 1.5rem;
-}
-.section-title {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: var(--text-primary);
-    margin-bottom: 1rem;
-}
-</style>
-
-
-<!-- ===== NAVBAR ===== -->
-<nav class="navbar navbar-expand-lg navbar-glass">
-    <div class="container">
-        <a class="navbar-brand" href="{% url 'home' %}">
-            <i class="bi bi-heart-pulse me-2"></i>Virtual Clinic
-        </a>
-        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navContent">
-            <i class="bi bi-list" style="font-size:1.5rem;color:var(--text-primary)"></i>
-        </button>
-        <div class="collapse navbar-collapse" id="navContent">
-            <ul class="navbar-nav ms-auto align-items-center gap-1">
-                {% if user.is_authenticated %}
-                    {% if user.role == 'ADMIN' %}
-                        <li class="nav-item"><a class="nav-link" href="{% url 'admin_dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
-                    {% elif user.role == 'DOCTOR' %}
-                        <li class="nav-item"><a class="nav-link" href="{% url 'doctor_dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{% url 'ehr_management' %}"><i class="bi bi-file-medical me-1"></i>EHR</a></li>
-                    {% elif user.role == 'PATIENT' %}
-                        <li class="nav-item"><a class="nav-link" href="{% url 'patient_dashboard' %}"><i class="bi bi-speedometer2 me-1"></i>Dashboard</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{% url 'book_appointment' %}"><i class="bi bi-calendar-plus me-1"></i>Book</a></li>
-                        <li class="nav-item"><a class="nav-link" href="{% url 'ehr_vault' %}"><i class="bi bi-shield-lock me-1"></i>EHR Vault</a></li>
-                    {% endif %}
-                    <li class="nav-item">
-                        <a class="nav-link text-danger" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right me-1"></i>Logout</a>
-                    </li>
-                {% else %}
-                    <li class="nav-item"><a class="nav-link" href="{% url 'login' %}"><i class="bi bi-box-arrow-in-right me-1"></i>Login</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{% url 'register_patient' %}"><i class="bi bi-person-plus me-1"></i>Register</a></li>
-                {% endif %}
-                <li class="nav-item ms-2">
-                    <button class="theme-toggle" id="themeToggle" title="Toggle theme">
-                        <i class="bi bi-moon-fill" id="themeIcon"></i>
-                    </button>
-                </li>
-            </ul>
+{% if user.is_authenticated and not hide_chrome %}
+<div class="vc-app">
+    <!-- ================================================================
+         SIDEBAR (role-aware navigation)
+         ================================================================ -->
+    <aside class="vc-sidebar" id="vcSidebar">
+        <div class="vc-sidebar-brand">
+            <span class="brand-mark"><i class="bi bi-heart-pulse-fill"></i></span>
+            <span>Virtual Clinic</span>
         </div>
-    </div>
-</nav>
 
+        <nav class="vc-sidebar-section">
+            {% if user.role == 'ADMIN' %}
+                <div class="vc-sidebar-label">Operations</div>
+                <a class="vc-nav-link {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}" href="{% url 'admin_dashboard' %}">
+                    <i class="bi bi-grid-1x2"></i><span>Command desk</span>
+                </a>
+                <a class="vc-nav-link" href="{% url 'admin_dashboard' %}#vetting">
+                    <i class="bi bi-shield-check"></i><span>Doctor vetting</span>
+                </a>
+                <a class="vc-nav-link" href="{% url 'admin_dashboard' %}#specializations">
+                    <i class="bi bi-bookmarks"></i><span>Specializations</span>
+                </a>
+                <a class="vc-nav-link" href="{% url 'admin_dashboard' %}#complaints">
+                    <i class="bi bi-headset"></i><span>Complaints</span>
+                </a>
+                <a class="vc-nav-link" href="{% url 'admin_dashboard' %}#feedback">
+                    <i class="bi bi-chat-square-quote"></i><span>Feedback stream</span>
+                </a>
 
-<!-- ===== MESSAGES ===== -->
-<div class="container mt-3">
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alert vc-alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
-                {% if message.tags == 'success' %}<i class="bi bi-check-circle me-2"></i>
-                {% elif message.tags == 'error' %}<i class="bi bi-exclamation-circle me-2"></i>
-                {% elif message.tags == 'warning' %}<i class="bi bi-exclamation-triangle me-2"></i>
-                {% else %}<i class="bi bi-info-circle me-2"></i>{% endif %}
-                {{ message }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            {% elif user.role == 'DOCTOR' %}
+                <div class="vc-sidebar-label">Clinical workspace</div>
+                <a class="vc-nav-link {% if request.resolver_match.url_name == 'doctor_dashboard' %}active{% endif %}" href="{% url 'doctor_dashboard' %}">
+                    <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+                </a>
+                <a class="vc-nav-link" href="{% url 'doctor_dashboard' %}#schedule">
+                    <i class="bi bi-calendar-week"></i><span>Schedule grid</span>
+                </a>
+                <a class="vc-nav-link" href="{% url 'doctor_dashboard' %}#appointments">
+                    <i class="bi bi-list-check"></i><span>Appointments</span>
+                </a>
+                <a class="vc-nav-link {% if request.resolver_match.url_name == 'ehr_management' %}active{% endif %}" href="{% url 'ehr_management' %}">
+                    <i class="bi bi-file-medical"></i><span>EHR workstation</span>
+                </a>
+                <a class="vc-nav-link" href="{% url 'doctor_dashboard' %}#reviews">
+                    <i class="bi bi-star"></i><span>Patient reviews</span>
+                </a>
+
+            {% elif user.role == 'PATIENT' %}
+                <div class="vc-sidebar-label">My care</div>
+                <a class="vc-nav-link {% if request.resolver_match.url_name == 'patient_dashboard' %}active{% endif %}" href="{% url 'patient_dashboard' %}">
+                    <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+                </a>
+                <a class="vc-nav-link {% if request.resolver_match.url_name == 'book_appointment' %}active{% endif %}" href="{% url 'book_appointment' %}">
+                    <i class="bi bi-search-heart"></i><span>Find a doctor</span>
+                </a>
+                <a class="vc-nav-link {% if request.resolver_match.url_name == 'ehr_vault' %}active{% endif %}" href="{% url 'ehr_vault' %}">
+                    <i class="bi bi-shield-lock"></i><span>Health vault</span>
+                </a>
+                <a class="vc-nav-link" href="{% url 'patient_dashboard' %}#engagement">
+                    <i class="bi bi-chat-heart"></i><span>Reviews &amp; feedback</span>
+                </a>
+            {% endif %}
+        </nav>
+
+        <div class="vc-sidebar-footer">
+            <div class="d-flex align-items-center gap-2">
+                <div class="vc-user-avatar" style="width:36px;height:36px;font-size:0.9rem;">
+                    {{ user.username|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}
+                </div>
+                <div style="flex:1;min-width:0;">
+                    <div style="font-size:0.82rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                        {{ user.get_full_name|default:user.username }}
+                    </div>
+                    <div style="font-size:0.7rem;color:var(--vc-text-muted);text-transform:uppercase;letter-spacing:0.05em;">
+                        {{ user.get_role_display }}
+                    </div>
+                </div>
+                <a href="{% url 'logout' %}" class="vc-icon-btn" title="Sign out" style="width:32px;height:32px;">
+                    <i class="bi bi-box-arrow-right"></i>
+                </a>
             </div>
-        {% endfor %}
-    {% endif %}
+        </div>
+    </aside>
+
+    <!-- ================================================================
+         MAIN AREA
+         ================================================================ -->
+    <div class="vc-main">
+        <!-- Topbar -->
+        <header class="vc-topbar">
+            <button class="vc-topbar-toggle" id="vcSidebarToggle" aria-label="Toggle sidebar">
+                <i class="bi bi-list" style="font-size:1.25rem;"></i>
+            </button>
+            <h1 class="vc-topbar-title">{% block page_title %}{% endblock %}</h1>
+            <div class="vc-topbar-spacer"></div>
+
+            <!-- Notifications -->
+            <div class="dropdown">
+                <button class="vc-icon-btn" data-bs-toggle="dropdown"
+                        aria-expanded="false" aria-label="Notifications">
+                    <i class="bi bi-bell"></i>
+                    {% if notifications_count and notifications_count > 0 %}
+                        <span class="vc-badge-dot">{{ notifications_count }}</span>
+                    {% endif %}
+                </button>
+                <div class="dropdown-menu dropdown-menu-end">
+                    <div class="px-2 pb-2 mb-2 border-bottom border-vc">
+                        <strong style="font-size:0.85rem;">Notifications</strong>
+                    </div>
+                    <div class="vc-empty py-3">
+                        <i class="bi bi-bell-slash"></i>
+                        <div class="title" style="font-size:0.85rem;">All caught up</div>
+                        <div class="subtitle" style="font-size:0.75rem;">No new notifications</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profile dropdown -->
+            <div class="dropdown">
+                <button class="vc-user-chip" data-bs-toggle="dropdown" aria-expanded="false">
+                    <span class="vc-user-avatar">{{ user.username|slice:":1"|upper }}</span>
+                    <span class="vc-user-meta d-none d-md-block">
+                        <span class="name">{{ user.get_full_name|default:user.username }}</span>
+                        <span class="role">{{ user.get_role_display }}</span>
+                    </span>
+                    <i class="bi bi-chevron-down" style="font-size:0.7rem;color:var(--vc-text-muted);"></i>
+                </button>
+                <div class="dropdown-menu dropdown-menu-end">
+                    <div class="px-2 py-2 mb-1 border-bottom border-vc">
+                        <div style="font-size:0.85rem;font-weight:600;">{{ user.get_full_name|default:user.username }}</div>
+                        <div style="font-size:0.75rem;color:var(--vc-text-muted);">{{ user.email|default:user.username }}</div>
+                    </div>
+                    {% if user.role == 'ADMIN' %}
+                        <a class="dropdown-item" href="{% url 'admin_dashboard' %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+                    {% elif user.role == 'DOCTOR' %}
+                        <a class="dropdown-item" href="{% url 'doctor_dashboard' %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+                        <a class="dropdown-item" href="{% url 'ehr_management' %}"><i class="bi bi-file-medical"></i> EHR workstation</a>
+                    {% elif user.role == 'PATIENT' %}
+                        <a class="dropdown-item" href="{% url 'patient_dashboard' %}"><i class="bi bi-grid-1x2"></i> Dashboard</a>
+                        <a class="dropdown-item" href="{% url 'ehr_vault' %}"><i class="bi bi-shield-lock"></i> Health vault</a>
+                    {% endif %}
+                    <hr class="dropdown-divider">
+                    <a class="dropdown-item text-danger" href="{% url 'logout' %}">
+                        <i class="bi bi-box-arrow-right"></i> Sign out
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <main class="vc-content vc-fade-in">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
 </div>
+{% else %}
+    {# Auth-style pages render their own full-bleed layout #}
+    <div class="vc-auth-shell">
+        {% block auth_content %}{% endblock %}
+    </div>
+{% endif %}
 
-<!-- ===== MAIN CONTENT ===== -->
-<main class="container py-4 animate-in">
-    {% block content %}{% endblock %}
-</main>
+{# ====================================================================
+   Server-side messages → dismissible toasts (Django messages framework)
+   ==================================================================== #}
+{% if messages %}
+<div class="vc-toast-container" id="vcToastContainer">
+    {% for message in messages %}
+        <div class="vc-toast {{ message.tags }}" role="alert" data-autoclose="6000">
+            <span class="vc-toast-icon">
+                {% if message.tags == 'success' %}<i class="bi bi-check-circle-fill"></i>
+                {% elif message.tags == 'warning' %}<i class="bi bi-exclamation-triangle-fill"></i>
+                {% elif message.tags == 'error' or message.tags == 'danger' %}<i class="bi bi-x-circle-fill"></i>
+                {% else %}<i class="bi bi-info-circle-fill"></i>{% endif %}
+            </span>
+            <div class="vc-toast-body">{{ message }}</div>
+            <button type="button" class="vc-toast-close" aria-label="Dismiss">&times;</button>
+        </div>
+    {% endfor %}
+</div>
+{% endif %}
 
-<!-- ===== FOOTER ===== -->
-<footer class="text-center py-3 mt-auto" style="color:var(--text-secondary);font-size:0.85rem;">
-    <p class="mb-0">&copy; 2026 Virtual Clinic &mdash; Healthcare Information System</p>
-</footer>
-
-<!-- ===== SCRIPTS ===== -->
+{# ===== Scripts ==================================================== #}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    // Theme Toggle Logic
-    const toggle = document.getElementById('themeToggle');
-    const icon = document.getElementById('themeIcon');
-    function applyTheme(theme) {
-        document.documentElement.setAttribute('data-theme', theme);
-        localStorage.setItem('theme', theme);
-        icon.className = theme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
-    }
-    // Initialize icon state
-    const currentTheme = document.documentElement.getAttribute('data-theme');
-    icon.className = currentTheme === 'dark' ? 'bi bi-sun-fill' : 'bi bi-moon-fill';
-    toggle.addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme');
-        applyTheme(current === 'dark' ? 'light' : 'dark');
-    });
+'use strict';
 
-    // Auto-dismiss alerts after 5 seconds
-    setTimeout(() => {
-        document.querySelectorAll('.alert').forEach(el => {
-            const bsAlert = bootstrap.Alert.getOrCreateInstance(el);
-            bsAlert.close();
-        });
-    }, 5000);
+/* ----------------------------------------------------------------------
+   Sidebar toggle (mobile)
+   ---------------------------------------------------------------------- */
+(function () {
+    var toggle = document.getElementById('vcSidebarToggle');
+    var sidebar = document.getElementById('vcSidebar');
+    if (!toggle || !sidebar) { return; }
+    toggle.addEventListener('click', function (e) {
+        e.stopPropagation();
+        sidebar.classList.toggle('show');
+    });
+    document.addEventListener('click', function (e) {
+        if (window.innerWidth < 992 && sidebar.classList.contains('show')) {
+            if (!sidebar.contains(e.target) && !toggle.contains(e.target)) {
+                sidebar.classList.remove('show');
+            }
+        }
+    });
+}());
+
+/* ----------------------------------------------------------------------
+   Toasts: auto-dismiss + manual close
+   ---------------------------------------------------------------------- */
+(function () {
+    document.querySelectorAll('.vc-toast').forEach(function (toast) {
+        var close = toast.querySelector('.vc-toast-close');
+        var dismiss = function () {
+            toast.classList.add('fade-out');
+            setTimeout(function () { toast.remove(); }, 280);
+        };
+        if (close) { close.addEventListener('click', dismiss); }
+        var ms = parseInt(toast.getAttribute('data-autoclose'), 10);
+        if (!isNaN(ms) && ms > 0) { setTimeout(dismiss, ms); }
+    });
+}());
+
+/* ----------------------------------------------------------------------
+   Public helper: VC.toast(message, type) — used by per-page validation
+   scripts to surface client-side errors with the same look-and-feel as
+   server-side flashed messages.
+   ---------------------------------------------------------------------- */
+window.VC = window.VC || {};
+window.VC.toast = function (message, type) {
+    type = type || 'info';
+    var container = document.getElementById('vcToastContainer');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'vcToastContainer';
+        container.className = 'vc-toast-container';
+        document.body.appendChild(container);
+    }
+    var icons = {
+        success: 'bi-check-circle-fill',
+        warning: 'bi-exclamation-triangle-fill',
+        error:   'bi-x-circle-fill',
+        danger:  'bi-x-circle-fill',
+        info:    'bi-info-circle-fill'
+    };
+    var toast = document.createElement('div');
+    toast.className = 'vc-toast ' + type;
+    toast.setAttribute('role', 'alert');
+    var iconSpan = document.createElement('span');
+    iconSpan.className = 'vc-toast-icon';
+    var iconEl = document.createElement('i');
+    iconEl.className = 'bi ' + (icons[type] || icons.info);
+    iconSpan.appendChild(iconEl);
+    var body = document.createElement('div');
+    body.className = 'vc-toast-body';
+    body.textContent = message;
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'vc-toast-close';
+    close.setAttribute('aria-label', 'Dismiss');
+    close.textContent = '\u00D7';
+    toast.appendChild(iconSpan);
+    toast.appendChild(body);
+    toast.appendChild(close);
+    var dismiss = function () {
+        toast.classList.add('fade-out');
+        setTimeout(function () { toast.remove(); }, 280);
+    };
+    close.addEventListener('click', dismiss);
+    container.appendChild(toast);
+    setTimeout(dismiss, 6000);
+};
+
+/* ----------------------------------------------------------------------
+   Common form-field validation helpers — reused by every page that
+   needs live JS validation (login + register + EHR + booking).
+   ---------------------------------------------------------------------- */
+window.VC.validators = {
+    email: /^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$/,
+    /* 8+ chars, ≥1 lower, ≥1 upper, ≥1 digit */
+    password: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,}$/,
+    phone: /^[6-9]\d{9}$/,
+    pin: /^\d{6}$/,
+    username: /^[A-Za-z0-9_.\-]{3,30}$/
+};
+
+/* Helper: mark a Bootstrap field invalid/valid given a validity flag.
+   Adds the `.is-invalid` class and assumes a sibling `.invalid-feedback`
+   element to surface the error message. */
+window.VC.markField = function (field, ok, message) {
+    if (!field) { return; }
+    field.classList.toggle('is-invalid', !ok);
+    /* Find the nearest .invalid-feedback within the same form-group. */
+    var holder = field.closest('.form-group, .col, .mb-3, .col-md-6, .col-12');
+    if (!holder) { holder = field.parentElement; }
+    var feedback = holder.querySelector('.invalid-feedback');
+    if (feedback && message) { feedback.textContent = message; }
+};
 </script>
 {% block extra_js %}{% endblock %}
 </body>

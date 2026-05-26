@@ -1,75 +1,191 @@
 {% extends "base.html" %}
-{% block title %}Patient Dashboard - Virtual Clinic{% endblock %}
-{% block content %}
-<h1 class="page-header"><i class="bi bi-person-heart me-2"></i>Welcome, {{ patient.user.get_full_name|default:patient.user.username }}</h1>
+{% block title %}My dashboard — Virtual Clinic{% endblock %}
+{% block page_title %}My dashboard{% endblock %}
 
-<!-- Quick Stats -->
+{% block extra_css %}
+<style>
+/* Custom JS-controlled star rating widget. */
+.star-input {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+}
+.star-btn {
+    background: transparent;
+    border: none;
+    padding: 4px 6px;
+    color: var(--vc-text-faint);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+    transition: color var(--vc-ease), transform var(--vc-ease);
+}
+.star-btn:hover,
+.star-btn.active {
+    color: var(--vc-warning);
+    transform: scale(1.08);
+}
+.star-btn:focus { outline: none; }
+.star-input:focus-within { outline: 2px solid rgba(30, 58, 138, 0.2); border-radius: 6px; }
+
+.engagement-card .vc-card-header {
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.65rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- ====================================================================
+     PAGE HEADER
+     ==================================================================== -->
+<div class="vc-page-header">
+    <div>
+        <h1 class="vc-page-title">Hello, {{ patient.user.get_full_name|default:patient.user.username }}</h1>
+        <p class="vc-page-subtitle">Manage appointments, share feedback, and review your care timeline.</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'ehr_vault' %}" class="btn-vc btn-vc-outline">
+            <i class="bi bi-shield-lock"></i> Health vault
+        </a>
+        <a href="{% url 'book_appointment' %}" class="btn-vc btn-vc-primary">
+            <i class="bi bi-calendar-plus"></i> Find a doctor
+        </a>
+    </div>
+</div>
+
+<!-- ====================================================================
+     KPI STRIP
+     ==================================================================== -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <div class="vc-stat-card">
-            <div class="stat-number">{{ upcoming_appointments.count }}</div>
-            <div class="stat-label">Upcoming</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="vc-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="vc-kpi-icon primary"><i class="bi bi-clock-history"></i></div>
+                <span class="vc-pill vc-pill-pending">Active</span>
+            </div>
+            <div class="vc-kpi-label">Upcoming</div>
+            <div class="vc-kpi-value">{{ upcoming_count }}</div>
+            <div class="vc-kpi-sub"><i class="bi bi-calendar-event"></i> Bookings ahead</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="vc-stat-card">
-            <div class="stat-number">{{ completed_count }}</div>
-            <div class="stat-label">Completed</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="vc-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="vc-kpi-icon success"><i class="bi bi-check2-circle"></i></div>
+                <span class="vc-pill vc-pill-completed">Done</span>
+            </div>
+            <div class="vc-kpi-label">Completed</div>
+            <div class="vc-kpi-value">{{ completed_count }}</div>
+            <div class="vc-kpi-sub"><i class="bi bi-journal-medical"></i> EHR available</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <a href="{% url 'book_appointment' %}" class="text-decoration-none">
-            <div class="vc-stat-card">
-                <div class="stat-number"><i class="bi bi-calendar-plus"></i></div>
-                <div class="stat-label">Book Now</div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'book_appointment' %}" class="text-decoration-none d-block">
+            <div class="vc-kpi vc-card-hover">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="vc-kpi-icon secondary"><i class="bi bi-search-heart"></i></div>
+                    <i class="bi bi-arrow-up-right text-vc-muted"></i>
+                </div>
+                <div class="vc-kpi-label">Discover</div>
+                <div class="vc-kpi-value" style="font-size:1.2rem;color:var(--vc-secondary);">Smart finder</div>
+                <div class="vc-kpi-sub"><i class="bi bi-funnel"></i> Filter by specialty &amp; fee</div>
             </div>
         </a>
     </div>
-    <div class="col-6 col-md-3">
-        <a href="{% url 'ehr_vault' %}" class="text-decoration-none">
-            <div class="vc-stat-card">
-                <div class="stat-number"><i class="bi bi-shield-lock"></i></div>
-                <div class="stat-label">EHR Vault</div>
+    <div class="col-sm-6 col-xl-3">
+        <a href="{% url 'ehr_vault' %}" class="text-decoration-none d-block">
+            <div class="vc-kpi vc-card-hover">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="vc-kpi-icon warning"><i class="bi bi-shield-lock"></i></div>
+                    <i class="bi bi-arrow-up-right text-vc-muted"></i>
+                </div>
+                <div class="vc-kpi-label">Health vault</div>
+                <div class="vc-kpi-value" style="font-size:1.2rem;color:var(--vc-warning);">EHR timeline</div>
+                <div class="vc-kpi-sub"><i class="bi bi-printer"></i> Printable records</div>
             </div>
         </a>
     </div>
 </div>
 
-
-<!-- Appointments & Actions -->
+<!-- ====================================================================
+     APPOINTMENTS  +  ENGAGEMENT WIDGETS
+     ==================================================================== -->
 <div class="row g-4 mb-4">
-    <!-- Appointments List -->
-    <div class="col-md-8">
+    <!-- LEFT: appointments -->
+    <div class="col-xl-8">
         <div class="vc-card">
-            <h5 class="section-title"><i class="bi bi-calendar-check me-2"></i>My Appointments</h5>
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-calendar-check text-vc-primary"></i> My appointments</h2>
+                    <p class="vc-card-subtitle">Review status, complete payments, and cancel pending consults.</p>
+                </div>
+                <a href="{% url 'book_appointment' %}" class="btn-vc btn-vc-primary btn-vc-sm">
+                    <i class="bi bi-plus-lg"></i> Book new
+                </a>
+            </div>
+
             {% if appointments %}
             <div class="table-responsive">
                 <table class="vc-table">
-                    <thead><tr><th>Doctor</th><th>Date</th><th>Status</th><th>Actions</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Doctor</th>
+                            <th>Date &amp; time</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
                     <tbody>
                     {% for appt in appointments %}
                     <tr>
                         <td>
-                            <strong>Dr. {{ appt.doctor.doctor_name }}</strong>
-                            <br><small class="text-muted-vc">{{ appt.doctor.specialization }}</small>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="vc-user-avatar" style="width:34px;height:34px;font-size:0.78rem;">
+                                    {{ appt.doctor.doctor_name|slice:":1"|upper }}
+                                </div>
+                                <div>
+                                    <div style="font-weight:600;">Dr. {{ appt.doctor.doctor_name }}</div>
+                                    <div class="text-vc-muted" style="font-size:0.75rem;">{{ appt.doctor.specialization }}</div>
+                                </div>
+                            </div>
                         </td>
-                        <td>{{ appt.appointment_date|date:"M d, Y" }}<br>
-                            <small class="text-muted-vc">{{ appt.schedule.start_time|time:"H:i" }}</small>
-                        </td>
-                        <td><span class="badge-status badge-{{ appt.status|lower }}">{{ appt.get_status_display }}</span></td>
                         <td>
+                            <div>{{ appt.appointment_date|date:"M d, Y" }}</div>
+                            <small class="text-vc-muted">
+                                {{ appt.schedule.start_time|time:"H:i" }} – {{ appt.schedule.end_time|time:"H:i" }}
+                            </small>
+                        </td>
+                        <td><span class="vc-pill vc-pill-{{ appt.status|lower }}">{{ appt.get_status_display }}</span></td>
+                        <td class="text-end">
+                            {# ---- Pay button: shows when an invoice is still PENDING ---- #}
+                            {% with first_payment=appt.payments.first %}
+                                {% if appt.status != 'CANCELLED' and first_payment and first_payment.status == 'PENDING' %}
+                                <form method="post" action="{% url 'make_payment' %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="appointment_id" value="{{ appt.appointment_id }}">
+                                    <button class="btn-vc btn-vc-secondary btn-vc-sm" title="Pay consultation fee"
+                                            data-confirm="Pay &#8377;{{ appt.doctor.consultation_fee }} for this consultation?">
+                                        <i class="bi bi-credit-card"></i> Pay &#8377;{{ first_payment.amount }}
+                                    </button>
+                                </form>
+                                {% elif first_payment and first_payment.status == 'PAID' %}
+                                <span class="vc-pill vc-pill-paid">Paid</span>
+                                {% endif %}
+                            {% endwith %}
                             {% if appt.status == 'PENDING' or appt.status == 'CONFIRMED' %}
-                            <form method="post" action="{% url 'cancel_appointment' appt.appointment_id %}" class="d-inline">
+                            <form method="post" action="{% url 'cancel_appointment' appt.appointment_id %}" class="d-inline ms-1">
                                 {% csrf_token %}
-                                <button class="btn btn-vc-danger btn-sm" title="Cancel"><i class="bi bi-x-circle"></i></button>
+                                <button class="btn-vc btn-vc-ghost btn-vc-sm" title="Cancel"
+                                        data-confirm="Cancel this appointment with Dr. {{ appt.doctor.doctor_name }}?">
+                                    <i class="bi bi-x-lg text-danger"></i>
+                                </button>
                             </form>
                             {% endif %}
-                            {% if appt.status == 'CONFIRMED' %}
-                            <form method="post" action="{% url 'make_payment' %}" class="d-inline">
-                                {% csrf_token %}
-                                <input type="hidden" name="appointment_id" value="{{ appt.appointment_id }}">
-                                <button class="btn btn-vc-success btn-sm" title="Pay"><i class="bi bi-credit-card"></i></button>
-                            </form>
+                            {% if appt.status == 'COMPLETED' %}
+                            <a href="{% url 'ehr_vault' %}" class="btn-vc btn-vc-outline btn-vc-sm" title="View EHR">
+                                <i class="bi bi-file-medical"></i> EHR
+                            </a>
                             {% endif %}
                         </td>
                     </tr>
@@ -78,70 +194,258 @@
                 </table>
             </div>
             {% else %}
-            <p class="text-muted-vc text-center mt-3"><i class="bi bi-calendar-x me-1"></i>No appointments yet.
-                <a href="{% url 'book_appointment' %}" style="color:var(--accent-primary)">Book one now!</a>
-            </p>
+            <div class="vc-empty">
+                <i class="bi bi-calendar-x"></i>
+                <div class="title">No appointments yet</div>
+                <div class="subtitle">Browse our network and book your first consult.</div>
+                <a href="{% url 'book_appointment' %}" class="btn-vc btn-vc-primary mt-3">
+                    <i class="bi bi-search-heart"></i> Find a doctor
+                </a>
+            </div>
             {% endif %}
         </div>
     </div>
 
-    <!-- Quick Actions Sidebar -->
-    <div class="col-md-4">
-        <!-- Review Doctor -->
-        <div class="vc-card mb-3">
-            <h6 class="section-title"><i class="bi bi-star me-2"></i>Review a Doctor</h6>
-            <form method="post" action="{% url 'submit_review' %}">
+    <!-- RIGHT: engagement widgets -->
+    <div class="col-xl-4" id="engagement">
+        <!-- Review a doctor -->
+        <div class="vc-card mb-4 engagement-card">
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-star text-vc-warning"></i> Review a doctor</h2>
+                    <p class="vc-card-subtitle">Share your experience.</p>
+                </div>
+            </div>
+
+            {% if reviewable_doctors %}
+            <form method="post" action="{% url 'submit_review' %}" id="reviewForm" novalidate>
                 {% csrf_token %}
-                <div class="mb-2">
+                <div class="mb-3">
+                    <label class="form-label">Doctor</label>
                     <select class="form-select form-select-sm" name="doctor_id" required>
-                        <option value="">Select Doctor</option>
-                        {% for appt in appointments %}
-                            {% if appt.status == 'COMPLETED' %}
-                            <option value="{{ appt.doctor.doctor_id }}">Dr. {{ appt.doctor.doctor_name }}</option>
-                            {% endif %}
+                        <option value="">Select a doctor</option>
+                        {% for doc in reviewable_doctors %}
+                            <option value="{{ doc.doctor_id }}">Dr. {{ doc.doctor_name }} ({{ doc.specialization }})</option>
                         {% endfor %}
                     </select>
+                    <div class="invalid-feedback">Please choose a doctor.</div>
                 </div>
-                <div class="mb-2">
-                    <div class="star-rating">
-                        <input type="radio" id="star5" name="rating" value="5"><label for="star5">★</label>
-                        <input type="radio" id="star4" name="rating" value="4"><label for="star4">★</label>
-                        <input type="radio" id="star3" name="rating" value="3" checked><label for="star3">★</label>
-                        <input type="radio" id="star2" name="rating" value="2"><label for="star2">★</label>
-                        <input type="radio" id="star1" name="rating" value="1"><label for="star1">★</label>
+                <div class="mb-3">
+                    <label class="form-label">Rating</label>
+                    <div class="star-input" data-value="0" role="radiogroup" aria-label="Star rating, 1 to 5">
+                        {% for i in "12345" %}
+                        <button type="button" class="star-btn"
+                                data-value="{{ forloop.counter }}"
+                                aria-label="{{ forloop.counter }} star{{ forloop.counter|pluralize }}">
+                            <i class="bi bi-star-fill"></i>
+                        </button>
+                        {% endfor %}
                     </div>
+                    <input type="hidden" name="rating" id="ratingValue" value="" required>
+                    <div class="invalid-feedback">Please pick a 1–5 star rating.</div>
                 </div>
-                <div class="mb-2">
-                    <textarea class="form-control form-control-sm" name="review_text" rows="2" placeholder="Write your review..." required></textarea>
+                <div class="mb-3">
+                    <label class="form-label">Review</label>
+                    <textarea class="form-control" name="review_text" rows="3"
+                              placeholder="What was your experience like?"
+                              required minlength="5" maxlength="500"></textarea>
+                    <div class="invalid-feedback">Review must be 5–500 characters.</div>
                 </div>
-                <button type="submit" class="btn btn-vc-primary btn-sm w-100"><i class="bi bi-send me-1"></i>Submit</button>
+                <button type="submit" class="btn-vc btn-vc-primary w-100 btn-vc-sm">
+                    <i class="bi bi-send"></i> Submit review
+                </button>
             </form>
+            {% else %}
+            <div class="vc-empty py-3">
+                <i class="bi bi-stars"></i>
+                <div class="subtitle">Complete a consultation first to leave a review.</div>
+            </div>
+            {% endif %}
         </div>
 
-
-        <!-- Submit Complaint -->
-        <div class="vc-card mb-3">
-            <h6 class="section-title"><i class="bi bi-exclamation-circle me-2"></i>File a Complaint</h6>
-            <form method="post" action="{% url 'submit_complaint' %}">
-                {% csrf_token %}
-                <div class="mb-2">
-                    <textarea class="form-control form-control-sm" name="complaint_text" rows="2" placeholder="Describe your issue..." required></textarea>
+        <!-- File a complaint -->
+        <div class="vc-card mb-4 engagement-card">
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-exclamation-circle text-vc-danger"></i> File a complaint</h2>
+                    <p class="vc-card-subtitle">Tell us if something went wrong.</p>
                 </div>
-                <button type="submit" class="btn btn-vc-danger btn-sm w-100"><i class="bi bi-flag me-1"></i>Submit</button>
+            </div>
+            <form method="post" action="{% url 'submit_complaint' %}" id="complaintForm" novalidate>
+                {% csrf_token %}
+                <textarea class="form-control mb-3" name="complaint_text" rows="3"
+                          placeholder="Describe the issue clearly..."
+                          required minlength="5" maxlength="500"></textarea>
+                <div class="invalid-feedback">Complaint must be 5–500 characters.</div>
+                <button type="submit" class="btn-vc btn-vc-danger w-100 btn-vc-sm">
+                    <i class="bi bi-flag"></i> Submit complaint
+                </button>
             </form>
+
+            {% if my_complaints %}
+            <div class="mt-3">
+                <div class="text-vc-muted mb-2"
+                     style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.05em;font-weight:700;">
+                    My recent complaints
+                </div>
+                {% for c in my_complaints %}
+                <div class="p-2 mb-2"
+                     style="background:var(--vc-surface-2);border-radius:var(--vc-radius-sm);font-size:0.78rem;">
+                    <div class="text-vc-muted mb-1" style="font-size:0.7rem;">
+                        {{ c.complaint_date|date:"M d, Y" }}
+                        {% if c.reply_text %}
+                            <span class="vc-pill vc-pill-completed" style="font-size:0.6rem;padding:0 5px;">Replied</span>
+                        {% else %}
+                            <span class="vc-pill vc-pill-pending" style="font-size:0.6rem;padding:0 5px;">Awaiting</span>
+                        {% endif %}
+                    </div>
+                    <div>{{ c.complaint_text }}</div>
+                    {% if c.reply_text %}
+                    <div class="mt-2 p-2"
+                         style="background:var(--vc-surface);border-left:3px solid var(--vc-success);border-radius:4px;">
+                        <strong style="font-size:0.7rem;color:var(--vc-success);">Admin reply:</strong>
+                        <div>{{ c.reply_text }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
         </div>
 
-        <!-- Submit Feedback -->
-        <div class="vc-card">
-            <h6 class="section-title"><i class="bi bi-chat-heart me-2"></i>App Feedback</h6>
-            <form method="post" action="{% url 'submit_feedback' %}">
-                {% csrf_token %}
-                <div class="mb-2">
-                    <textarea class="form-control form-control-sm" name="feedback_text" rows="2" placeholder="Share your thoughts..." required></textarea>
+        <!-- App feedback -->
+        <div class="vc-card engagement-card">
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-chat-heart text-vc-secondary"></i> App feedback</h2>
+                    <p class="vc-card-subtitle">Help us improve Virtual Clinic.</p>
                 </div>
-                <button type="submit" class="btn btn-vc-primary btn-sm w-100"><i class="bi bi-hand-thumbs-up me-1"></i>Send</button>
+            </div>
+            <form method="post" action="{% url 'submit_feedback' %}" id="feedbackForm" novalidate>
+                {% csrf_token %}
+                <textarea class="form-control mb-3" name="feedback_text" rows="3"
+                          placeholder="Share your thoughts..."
+                          required minlength="5" maxlength="500"></textarea>
+                <div class="invalid-feedback">Feedback must be 5–500 characters.</div>
+                <button type="submit" class="btn-vc btn-vc-secondary w-100 btn-vc-sm">
+                    <i class="bi bi-hand-thumbs-up"></i> Send feedback
+                </button>
             </form>
         </div>
     </div>
 </div>
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+'use strict';
+(function () {
+    /* ------------------------------------------------------------------
+       Confirm dialog for destructive actions (cancel, pay, etc.)
+       ------------------------------------------------------------------ */
+    document.querySelectorAll('[data-confirm]').forEach(function (el) {
+        el.addEventListener('click', function (e) {
+            if (!window.confirm(el.getAttribute('data-confirm'))) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, true);
+    });
+
+    /* ------------------------------------------------------------------
+       Star rating widget — pure JS, no third-party library.
+       Click a star → fill all stars up to and including that one.
+       Hover preview → highlights up to that star until mouseout.
+       Keyboard → arrow keys + 1-5 keys to set rating.
+       ------------------------------------------------------------------ */
+    var starInput = document.querySelector('.star-input');
+    var ratingValue = document.getElementById('ratingValue');
+    var stars = starInput ? Array.prototype.slice.call(starInput.querySelectorAll('.star-btn')) : [];
+
+    function paint(value) {
+        stars.forEach(function (s) {
+            var v = parseInt(s.dataset.value, 10);
+            s.classList.toggle('active', v <= value);
+        });
+    }
+    function setRating(value) {
+        if (!ratingValue) { return; }
+        ratingValue.value = value;
+        starInput.dataset.value = value;
+        paint(value);
+        VC.markField(ratingValue, value >= 1 && value <= 5);
+    }
+
+    stars.forEach(function (star) {
+        star.addEventListener('click', function () {
+            setRating(parseInt(star.dataset.value, 10));
+        });
+        star.addEventListener('mouseenter', function () {
+            paint(parseInt(star.dataset.value, 10));
+        });
+        star.addEventListener('keydown', function (e) {
+            var current = parseInt(starInput.dataset.value, 10) || 0;
+            if (e.key === 'ArrowRight') { setRating(Math.min(5, current + 1)); e.preventDefault(); }
+            if (e.key === 'ArrowLeft')  { setRating(Math.max(1, current - 1)); e.preventDefault(); }
+            if (e.key >= '1' && e.key <= '5') {
+                setRating(parseInt(e.key, 10));
+                e.preventDefault();
+            }
+        });
+    });
+    if (starInput) {
+        starInput.addEventListener('mouseleave', function () {
+            paint(parseInt(starInput.dataset.value, 10) || 0);
+        });
+    }
+
+    /* ------------------------------------------------------------------
+       Form-level validation gates for the three engagement widgets.
+       ------------------------------------------------------------------ */
+    function lengthRule(min, max) {
+        return function (val) {
+            var t = (val || '').trim();
+            return t.length >= min && t.length <= max;
+        };
+    }
+
+    function wireForm(formId, rules, requireRating) {
+        var form = document.getElementById(formId);
+        if (!form) { return; }
+        form.addEventListener('submit', function (e) {
+            var ok = true;
+            Object.keys(rules).forEach(function (name) {
+                var f = form.elements[name];
+                if (!f) { return; }
+                var passed = rules[name](f.value);
+                VC.markField(f, passed);
+                if (!passed) { ok = false; }
+            });
+            if (requireRating) {
+                var ratingOk = ratingValue.value !== '';
+                VC.markField(ratingValue, ratingOk);
+                if (!ratingOk) { ok = false; }
+            }
+            if (!ok) {
+                e.preventDefault();
+                VC.toast('Please complete the highlighted fields.', 'warning');
+            }
+        });
+    }
+
+    wireForm('reviewForm', {
+        doctor_id:   function (v) { return v !== ''; },
+        review_text: lengthRule(5, 500)
+    }, true);
+
+    wireForm('complaintForm', {
+        complaint_text: lengthRule(5, 500)
+    }, false);
+
+    wireForm('feedbackForm', {
+        feedback_text: lengthRule(5, 500)
+    }, false);
+}());
+</script>
 {% endblock %}
