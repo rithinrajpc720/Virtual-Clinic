@@ -1,69 +1,337 @@
 {% extends "base.html" %}
-{% block title %}Doctor Dashboard - Virtual Clinic{% endblock %}
-{% block content %}
-<h1 class="page-header"><i class="bi bi-clipboard2-pulse me-2"></i>Dr. {{ doctor.doctor_name }}</h1>
+{% block title %}Clinical workspace — Virtual Clinic{% endblock %}
+{% block page_title %}Clinical workspace{% endblock %}
 
-<!-- Stats Row -->
+{% block content %}
+<!-- ====================================================================
+     PAGE HEADER
+     ==================================================================== -->
+<div class="vc-page-header">
+    <div>
+        <h1 class="vc-page-title">Hello, Dr. {{ doctor.doctor_name }}</h1>
+        <p class="vc-page-subtitle">
+            {{ doctor.specialization }} &middot;
+            Consultation fee &#8377;{{ doctor.consultation_fee }}
+        </p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="#schedule" class="btn-vc btn-vc-secondary"><i class="bi bi-calendar-plus"></i> Add slot</a>
+        <a href="{% url 'ehr_management' %}" class="btn-vc btn-vc-primary"><i class="bi bi-file-medical"></i> EHR workstation</a>
+    </div>
+</div>
+
+<!-- ====================================================================
+     KPI STRIP
+     ==================================================================== -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <div class="vc-stat-card">
-            <div class="stat-number">{{ total_appointments }}</div>
-            <div class="stat-label">Total Appointments</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="vc-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="vc-kpi-icon primary"><i class="bi bi-calendar-check"></i></div>
+                <span class="vc-pill vc-pill-default">Total</span>
+            </div>
+            <div class="vc-kpi-label">Appointments</div>
+            <div class="vc-kpi-value">{{ total_appointments }}</div>
+            <div class="vc-kpi-sub">
+                <span class="pip success">{{ completed_count }} done</span>
+            </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="vc-stat-card">
-            <div class="stat-number">{{ completed_count }}</div>
-            <div class="stat-label">Completed</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="vc-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="vc-kpi-icon success"><i class="bi bi-check2-circle"></i></div>
+                <span class="vc-pill vc-pill-completed">Completed</span>
+            </div>
+            <div class="vc-kpi-label">Consultations done</div>
+            <div class="vc-kpi-value">{{ completed_count }}</div>
+            <div class="vc-kpi-sub"><i class="bi bi-x-octagon"></i> {{ cancelled_count }} cancelled</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="vc-stat-card">
-            <div class="stat-number" style="color:var(--badge-success)">₹{{ total_earnings }}</div>
-            <div class="stat-label">Total Earnings</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="vc-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="vc-kpi-icon secondary"><i class="bi bi-cash-stack"></i></div>
+                <span class="vc-pill vc-pill-default">Earnings</span>
+            </div>
+            <div class="vc-kpi-label">Total revenue</div>
+            <div class="vc-kpi-value">&#8377;{{ total_earnings }}</div>
+            <div class="vc-kpi-sub"><i class="bi bi-graph-up"></i> Across paid consultations</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="vc-stat-card">
-            <div class="stat-number">{{ avg_rating }}<small style="font-size:0.9rem">★</small></div>
-            <div class="stat-label">Avg Rating</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="vc-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="vc-kpi-icon warning"><i class="bi bi-star-fill"></i></div>
+                <span class="vc-pill vc-pill-default">Rating</span>
+            </div>
+            <div class="vc-kpi-label">Avg patient rating</div>
+            <div class="vc-kpi-value">
+                {% if avg_rating %}{{ avg_rating }}{% else %}&mdash;{% endif %}
+                <small style="font-size:1rem;color:var(--vc-warning);"> ★</small>
+            </div>
+            <div class="vc-kpi-sub"><i class="bi bi-people"></i> Based on patient reviews</div>
         </div>
     </div>
 </div>
 
-
-<div class="row g-4 mb-4">
-    <!-- Today's Appointments -->
-    <div class="col-md-7">
+<!-- ====================================================================
+     TODAY'S APPOINTMENTS  +  SCHEDULE GRID
+     ==================================================================== -->
+<div class="row g-4 mb-4" id="schedule">
+    <!-- Today's appointments -->
+    <div class="col-xl-7">
         <div class="vc-card h-100">
-            <h5 class="section-title"><i class="bi bi-calendar-day me-2"></i>Today's Appointments</h5>
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-calendar-day text-vc-primary"></i> Today's appointments</h2>
+                    <p class="vc-card-subtitle">{{ todays_appointments|length }} consultation{{ todays_appointments|length|pluralize }} on the calendar.</p>
+                </div>
+            </div>
             {% if todays_appointments %}
             <div class="table-responsive">
                 <table class="vc-table">
-                    <thead><tr><th>Patient</th><th>Time</th><th>Status</th><th>Actions</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Patient</th>
+                            <th>Slot</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
                     <tbody>
                     {% for appt in todays_appointments %}
                     <tr>
-                        <td><strong>{{ appt.patient.user.get_full_name|default:appt.patient.user.username }}</strong></td>
-                        <td>{{ appt.schedule.start_time|time:"H:i" }} - {{ appt.schedule.end_time|time:"H:i" }}</td>
-                        <td><span class="badge-status badge-{{ appt.status|lower }}">{{ appt.get_status_display }}</span></td>
                         <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="vc-user-avatar" style="width:32px;height:32px;font-size:0.78rem;">
+                                    {{ appt.patient.user.username|slice:":1"|upper }}
+                                </div>
+                                <div>
+                                    <div style="font-weight:600;">{{ appt.patient.user.get_full_name|default:appt.patient.user.username }}</div>
+                                    <div class="text-vc-muted" style="font-size:0.72rem;">#APT-{{ appt.appointment_id }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <strong>{{ appt.schedule.start_time|time:"H:i" }}</strong>
+                            <span class="text-vc-muted">– {{ appt.schedule.end_time|time:"H:i" }}</span>
+                        </td>
+                        <td><span class="vc-pill vc-pill-{{ appt.status|lower }}">{{ appt.get_status_display }}</span></td>
+                        <td class="text-end">
                             {% if appt.status == 'PENDING' %}
                             <form method="post" action="{% url 'update_appointment_status' appt.appointment_id %}" class="d-inline">
                                 {% csrf_token %}<input type="hidden" name="status" value="CONFIRMED">
-                                <button class="btn btn-vc-success btn-sm" title="Confirm"><i class="bi bi-check-lg"></i></button>
+                                <button class="btn-vc btn-vc-success btn-vc-sm" title="Confirm">
+                                    <i class="bi bi-check2"></i> Confirm
+                                </button>
                             </form>
                             {% endif %}
                             {% if appt.status == 'CONFIRMED' %}
                             <form method="post" action="{% url 'update_appointment_status' appt.appointment_id %}" class="d-inline">
                                 {% csrf_token %}<input type="hidden" name="status" value="COMPLETED">
-                                <button class="btn btn-vc-primary btn-sm" title="Complete"><i class="bi bi-check-all"></i></button>
+                                <button class="btn-vc btn-vc-primary btn-vc-sm" title="Mark complete">
+                                    <i class="bi bi-check2-all"></i> Complete
+                                </button>
                             </form>
                             {% endif %}
                             {% if appt.status == 'PENDING' or appt.status == 'CONFIRMED' %}
-                            <form method="post" action="{% url 'update_appointment_status' appt.appointment_id %}" class="d-inline">
+                            <form method="post" action="{% url 'update_appointment_status' appt.appointment_id %}" class="d-inline ms-1">
                                 {% csrf_token %}<input type="hidden" name="status" value="CANCELLED">
-                                <button class="btn btn-vc-danger btn-sm" title="Cancel"><i class="bi bi-x-lg"></i></button>
+                                <button class="btn-vc btn-vc-ghost btn-vc-sm" title="Cancel"
+                                        data-confirm="Cancel this appointment?">
+                                    <i class="bi bi-x-lg text-danger"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                            {% if appt.status == 'COMPLETED' %}
+                            <button class="btn-vc btn-vc-secondary btn-vc-sm ehr-btn"
+                                    data-id="{{ appt.appointment_id }}"
+                                    data-patient="{{ appt.patient.user.get_full_name|default:appt.patient.user.username }}"
+                                    data-bs-toggle="modal" data-bs-target="#ehrModal">
+                                <i class="bi bi-file-medical"></i> Open EHR
+                            </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="vc-empty">
+                <i class="bi bi-calendar-x"></i>
+                <div class="title">No appointments today</div>
+                <div class="subtitle">Enjoy a quiet shift, or open new schedule slots.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Schedule grid (add slot + upcoming list) -->
+    <div class="col-xl-5">
+        <div class="vc-card h-100">
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-calendar-week text-vc-secondary"></i> Schedule grid</h2>
+                    <p class="vc-card-subtitle">Manage your availability slots.</p>
+                </div>
+            </div>
+
+            <!-- Add-slot micro-form -->
+            <form method="post" action="{% url 'manage_schedule' %}" class="mb-3" id="slotForm" novalidate>
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_schedule">
+                <div class="row g-2">
+                    <div class="col-12">
+                        <label class="form-label" for="slot_date">Date</label>
+                        <input type="date" class="form-control" name="available_date" id="slot_date" required>
+                        <div class="invalid-feedback">Pick a date that is today or in the future.</div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="slot_start">Start</label>
+                        <input type="time" class="form-control" name="start_time" id="slot_start" required>
+                        <div class="invalid-feedback">Start time is required.</div>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="slot_end">End</label>
+                        <input type="time" class="form-control" name="end_time" id="slot_end" required>
+                        <div class="invalid-feedback">End must be later than start.</div>
+                    </div>
+                </div>
+                <button type="submit" class="btn-vc btn-vc-primary w-100 mt-3">
+                    <i class="bi bi-plus-circle"></i> Add availability
+                </button>
+            </form>
+
+            {% if upcoming_schedules %}
+            <div style="max-height:340px;overflow-y:auto;">
+                <div class="text-vc-muted mb-2"
+                     style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.05em;font-weight:700;">
+                    Upcoming slots
+                </div>
+                {% for sched in upcoming_schedules %}
+                <div class="d-flex justify-content-between align-items-center mb-2 p-2"
+                     style="background:var(--vc-surface-2);border-radius:var(--vc-radius-sm);">
+                    <div style="flex:1;">
+                        <div style="font-weight:600;font-size:0.85rem;">{{ sched.available_date|date:"D, M d" }}</div>
+                        <div class="text-vc-muted" style="font-size:0.75rem;">
+                            {{ sched.start_time|time:"H:i" }} – {{ sched.end_time|time:"H:i" }}
+                        </div>
+                    </div>
+                    <form method="post" action="{% url 'manage_schedule' %}" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="delete_schedule">
+                        <input type="hidden" name="schedule_id" value="{{ sched.schedule_id }}">
+                        <button type="submit" class="btn-vc btn-vc-ghost btn-vc-sm"
+                                title="Remove slot" data-confirm="Remove this availability slot?">
+                            <i class="bi bi-trash3 text-danger"></i>
+                        </button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="vc-empty">
+                <i class="bi bi-calendar-plus"></i>
+                <div class="subtitle">No upcoming slots configured.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ====================================================================
+     APPOINTMENTS MATRIX (filter tabs)
+     ==================================================================== -->
+<div class="row g-4 mb-4" id="appointments">
+    <div class="col-12">
+        <div class="vc-card">
+            <div class="vc-card-header flex-column flex-md-row align-items-md-center gap-2">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-list-check text-vc-primary"></i> Appointments matrix</h2>
+                    <p class="vc-card-subtitle">Filter and act on consultations across statuses.</p>
+                </div>
+                <div class="vc-segmented" role="tablist">
+                    <a href="?filter=upcoming#appointments"
+                       class="vc-seg-btn {% if active_filter == 'upcoming' %}active{% endif %}">
+                        <i class="bi bi-clock"></i> Upcoming
+                    </a>
+                    <a href="?filter=completed#appointments"
+                       class="vc-seg-btn {% if active_filter == 'completed' %}active{% endif %}">
+                        <i class="bi bi-check2-all"></i> Completed
+                    </a>
+                    <a href="?filter=cancelled#appointments"
+                       class="vc-seg-btn {% if active_filter == 'cancelled' %}active{% endif %}">
+                        <i class="bi bi-x-circle"></i> Cancelled
+                    </a>
+                </div>
+            </div>
+
+            {% if filtered_appointments %}
+            <div class="table-responsive">
+                <table class="vc-table">
+                    <thead>
+                        <tr>
+                            <th>Patient</th>
+                            <th>Date</th>
+                            <th>Time slot</th>
+                            <th>Status</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for appt in filtered_appointments %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="vc-user-avatar" style="width:30px;height:30px;font-size:0.78rem;">
+                                    {{ appt.patient.user.username|slice:":1"|upper }}
+                                </div>
+                                <div>
+                                    <div style="font-weight:600;font-size:0.85rem;">{{ appt.patient.user.get_full_name|default:appt.patient.user.username }}</div>
+                                    <div class="text-vc-muted" style="font-size:0.72rem;">#APT-{{ appt.appointment_id }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>{{ appt.appointment_date|date:"M d, Y" }}</td>
+                        <td>
+                            <strong>{{ appt.schedule.start_time|time:"H:i" }}</strong>
+                            <span class="text-vc-muted">– {{ appt.schedule.end_time|time:"H:i" }}</span>
+                        </td>
+                        <td><span class="vc-pill vc-pill-{{ appt.status|lower }}">{{ appt.get_status_display }}</span></td>
+                        <td class="text-end">
+                            {% if appt.status == 'PENDING' %}
+                            <form method="post" action="{% url 'update_appointment_status' appt.appointment_id %}" class="d-inline">
+                                {% csrf_token %}<input type="hidden" name="status" value="CONFIRMED">
+                                <button class="btn-vc btn-vc-success btn-vc-sm">
+                                    <i class="bi bi-check2"></i> Confirm
+                                </button>
+                            </form>
+                            {% endif %}
+                            {% if appt.status == 'CONFIRMED' %}
+                            <form method="post" action="{% url 'update_appointment_status' appt.appointment_id %}" class="d-inline">
+                                {% csrf_token %}<input type="hidden" name="status" value="COMPLETED">
+                                <button class="btn-vc btn-vc-primary btn-vc-sm">
+                                    <i class="bi bi-check2-all"></i> Complete
+                                </button>
+                            </form>
+                            {% endif %}
+                            {% if appt.status == 'COMPLETED' %}
+                            <button class="btn-vc btn-vc-secondary btn-vc-sm ehr-btn"
+                                    data-id="{{ appt.appointment_id }}"
+                                    data-patient="{{ appt.patient.user.get_full_name|default:appt.patient.user.username }}"
+                                    data-bs-toggle="modal" data-bs-target="#ehrModal">
+                                <i class="bi bi-file-medical"></i> Open EHR
+                            </button>
+                            {% endif %}
+                            {% if appt.status == 'PENDING' or appt.status == 'CONFIRMED' %}
+                            <form method="post" action="{% url 'update_appointment_status' appt.appointment_id %}" class="d-inline ms-1">
+                                {% csrf_token %}<input type="hidden" name="status" value="CANCELLED">
+                                <button class="btn-vc btn-vc-ghost btn-vc-sm"
+                                        data-confirm="Cancel this appointment?">
+                                    <i class="bi bi-x-lg text-danger"></i>
+                                </button>
                             </form>
                             {% endif %}
                         </td>
@@ -73,91 +341,156 @@
                 </table>
             </div>
             {% else %}
-            <p class="text-muted-vc text-center mt-3"><i class="bi bi-calendar-x me-1"></i>No appointments today</p>
+            <div class="vc-empty">
+                <i class="bi bi-folder2-open"></i>
+                <div class="title">Nothing here</div>
+                <div class="subtitle">No {{ active_filter }} appointments to show.</div>
+            </div>
             {% endif %}
         </div>
     </div>
+</div>
 
-    <!-- Pending Queue -->
-    <div class="col-md-5">
-        <div class="vc-card h-100">
-            <h5 class="section-title"><i class="bi bi-clock-history me-2"></i>Pending Queue</h5>
-            {% for appt in pending_appointments %}
-            <div class="d-flex justify-content-between align-items-center p-2 mb-2 rounded" style="background:var(--bg-primary);border:1px solid var(--border-color)">
+<!-- ====================================================================
+     PATIENT REVIEWS
+     ==================================================================== -->
+<div class="row g-4" id="reviews">
+    <div class="col-12">
+        <div class="vc-card">
+            <div class="vc-card-header">
                 <div>
-                    <strong style="font-size:0.9rem">{{ appt.patient.user.get_full_name|default:appt.patient.user.username }}</strong>
-                    <br><small class="text-muted-vc">{{ appt.appointment_date|date:"M d, Y" }}</small>
+                    <h2 class="vc-card-title"><i class="bi bi-star text-vc-primary"></i> Recent patient reviews</h2>
+                    <p class="vc-card-subtitle">Last 5 testimonials across your consultations.</p>
                 </div>
-                <span class="badge-status badge-pending">Pending</span>
+                {% if avg_rating %}
+                <span class="vc-pill vc-pill-completed">
+                    <i class="bi bi-star-fill" style="font-size:0.7rem;"></i> {{ avg_rating }} avg
+                </span>
+                {% endif %}
             </div>
-            {% empty %}
-            <p class="text-muted-vc text-center">No pending appointments</p>
-            {% endfor %}
-        </div>
-    </div>
-</div>
-
-
-<!-- Schedule Management & Reviews -->
-<div class="row g-4">
-    <!-- Add Schedule -->
-    <div class="col-md-6">
-        <div class="vc-card">
-            <h5 class="section-title"><i class="bi bi-calendar-plus me-2"></i>Add Schedule Slot</h5>
-            <form method="post" action="{% url 'manage_schedule' %}">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="add_schedule">
-                <div class="mb-3">
-                    <label class="form-label">Date</label>
-                    <input type="date" class="form-control" name="available_date" required>
-                </div>
-                <div class="row g-2 mb-3">
-                    <div class="col-6">
-                        <label class="form-label">Start Time</label>
-                        <input type="time" class="form-control" name="start_time" required>
-                    </div>
-                    <div class="col-6">
-                        <label class="form-label">End Time</label>
-                        <input type="time" class="form-control" name="end_time" required>
+            {% if reviews %}
+            <div class="row g-3">
+                {% for review in reviews %}
+                <div class="col-md-6 col-xl-4">
+                    <div class="p-3 h-100"
+                         style="background:var(--vc-surface-2);border-radius:var(--vc-radius);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <strong style="font-size:0.85rem;">
+                                {{ review.patient.user.get_full_name|default:review.patient.user.username }}
+                            </strong>
+                            <span style="color:var(--vc-warning);font-size:0.85rem;">
+                                {% for i in "12345" %}{% if forloop.counter <= review.rating %}★{% else %}<span style="color:var(--vc-text-faint);">★</span>{% endif %}{% endfor %}
+                            </span>
+                        </div>
+                        <p class="mb-0 text-vc-muted" style="font-size:0.85rem;line-height:1.5;">{{ review.review_text }}</p>
+                        <div class="text-vc-muted mt-2" style="font-size:0.7rem;">{{ review.review_date|date:"M d, Y" }}</div>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-vc-primary w-100"><i class="bi bi-plus-circle me-1"></i>Add Slot</button>
-            </form>
-
-            {% if upcoming_schedules %}
-            <hr style="border-color:var(--border-color)" class="my-3">
-            <h6 class="section-title" style="font-size:0.95rem"><i class="bi bi-list-check me-2"></i>Upcoming Slots</h6>
-            {% for sched in upcoming_schedules %}
-            <div class="d-flex justify-content-between align-items-center p-2 mb-2 rounded" style="background:var(--bg-primary);border:1px solid var(--border-color)">
-                <span style="font-size:0.85rem"><strong>{{ sched.available_date|date:"M d" }}</strong> &bull; {{ sched.start_time|time:"H:i" }}-{{ sched.end_time|time:"H:i" }}</span>
-                <form method="post" action="{% url 'manage_schedule' %}" class="d-inline">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="delete_schedule">
-                    <input type="hidden" name="schedule_id" value="{{ sched.schedule_id }}">
-                    <button type="submit" class="btn btn-sm btn-vc-danger" style="padding:0.2rem 0.5rem"><i class="bi bi-trash3"></i></button>
-                </form>
+                {% endfor %}
             </div>
-            {% endfor %}
+            {% else %}
+            <div class="vc-empty">
+                <i class="bi bi-stars"></i>
+                <div class="title">No reviews yet</div>
+                <div class="subtitle">Patient testimonials will appear here.</div>
+            </div>
             {% endif %}
         </div>
     </div>
+</div>
 
-    <!-- Reviews -->
-    <div class="col-md-6">
-        <div class="vc-card">
-            <h5 class="section-title"><i class="bi bi-star me-2"></i>Recent Reviews</h5>
-            {% for review in reviews %}
-            <div class="p-3 mb-2 rounded" style="border:1px solid var(--border-color);background:var(--bg-primary)">
-                <div class="d-flex justify-content-between mb-1">
-                    <strong style="font-size:0.9rem">{{ review.patient.user.get_full_name|default:review.patient.user.username }}</strong>
-                    <span style="color:#FBBF24">{% for i in "12345" %}{% if forloop.counter <= review.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
-                </div>
-                <p class="mb-0 text-muted-vc" style="font-size:0.85rem">{{ review.review_text }}</p>
+<!-- ====================================================================
+     EHR MODAL TRIGGER (deep-link to EHR workstation)
+     ==================================================================== -->
+<div class="modal fade" id="ehrModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-file-medical text-vc-primary me-2"></i>Open EHR workstation</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            {% empty %}
-            <p class="text-muted-vc text-center">No reviews yet</p>
-            {% endfor %}
+            <div class="modal-body">
+                <p class="mb-2">Continue documenting the consultation for <strong id="ehrPatientName"></strong>?</p>
+                <p class="text-vc-muted mb-0" style="font-size:0.85rem;">
+                    You will be taken to the dedicated EHR workstation to record diagnosis and prescriptions.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-vc btn-vc-outline" data-bs-dismiss="modal">Not now</button>
+                <a href="{% url 'ehr_management' %}" class="btn-vc btn-vc-primary">
+                    <i class="bi bi-pencil-square"></i> Open workstation
+                </a>
+            </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+'use strict';
+(function () {
+    /* Confirm dialogs for destructive actions */
+    document.querySelectorAll('[data-confirm]').forEach(function (el) {
+        el.addEventListener('click', function (e) {
+            if (!window.confirm(el.getAttribute('data-confirm'))) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, true);
+    });
+
+    /* EHR modal hydration */
+    document.querySelectorAll('.ehr-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('ehrPatientName').textContent =
+                btn.dataset.patient || 'this patient';
+        });
+    });
+
+    /* ------------------------------------------------------------------
+       Schedule "add slot" client-side guard:
+        - Date must not be in the past.
+        - End time must be strictly later than start time.
+       Mirrors ScheduleForm.clean() rules.
+       ------------------------------------------------------------------ */
+    var slotForm  = document.getElementById('slotForm');
+    var dateField = document.getElementById('slot_date');
+    var startEl   = document.getElementById('slot_start');
+    var endEl     = document.getElementById('slot_end');
+
+    /* Constrain the date picker to today minimum. */
+    var today = new Date();
+    var pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+    var todayStr = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+    if (dateField) { dateField.setAttribute('min', todayStr); }
+
+    function validDate()  { return dateField.value && dateField.value >= todayStr; }
+    function validStart() { return !!startEl.value; }
+    function validEnd()   { return !!endEl.value && (!startEl.value || endEl.value > startEl.value); }
+
+    [dateField, startEl, endEl].forEach(function (el) {
+        if (!el) { return; }
+        el.addEventListener('change', function () {
+            if (el === dateField) { VC.markField(dateField, validDate()); }
+            if (el === startEl)   { VC.markField(startEl,   validStart()); VC.markField(endEl, validEnd()); }
+            if (el === endEl)     { VC.markField(endEl,     validEnd()); }
+        });
+    });
+
+    if (slotForm) {
+        slotForm.addEventListener('submit', function (e) {
+            var ok = true;
+            if (!validDate())  { VC.markField(dateField, false); ok = false; }
+            if (!validStart()) { VC.markField(startEl,   false); ok = false; }
+            if (!validEnd())   { VC.markField(endEl,     false); ok = false; }
+            if (!ok) {
+                e.preventDefault();
+                VC.toast('Please pick a future date and ensure end time is after start time.', 'warning');
+            }
+        });
+    }
+}());
+</script>
 {% endblock %}

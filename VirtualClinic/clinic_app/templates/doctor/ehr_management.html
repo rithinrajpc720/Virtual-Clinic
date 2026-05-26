@@ -1,82 +1,300 @@
 {% extends "base.html" %}
-{% block title %}EHR Management - Virtual Clinic{% endblock %}
+{% block title %}EHR workstation — Virtual Clinic{% endblock %}
+{% block page_title %}EHR workstation{% endblock %}
+
+{% block extra_css %}
+<style>
+/* Distraction-free editor styling. */
+.ehr-editor textarea {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    line-height: 1.6;
+    resize: vertical;
+    min-height: 160px;
+}
+.ehr-editor textarea:focus {
+    /* Stronger focus ring for clinical work — minimises misclicks. */
+    box-shadow: 0 0 0 3px rgba(30, 58, 138, 0.15);
+}
+.ehr-counter {
+    font-size: 0.7rem;
+    color: var(--vc-text-faint);
+    margin-top: 0.25rem;
+    text-align: right;
+}
+.ehr-counter.over { color: var(--vc-danger); font-weight: 600; }
+.ehr-record-card {
+    background: var(--vc-surface-2);
+    border-radius: var(--vc-radius);
+    border-left: 3px solid var(--vc-primary);
+    padding: 1rem;
+}
+.ehr-record-card.is-hidden { display: none; }
+.ehr-search-wrap { max-width: 240px; }
+</style>
+{% endblock %}
+
 {% block content %}
-<h1 class="page-header"><i class="bi bi-file-medical me-2"></i>EHR Charting Engine</h1>
+<!-- ====================================================================
+     PAGE HEADER
+     ==================================================================== -->
+<div class="vc-page-header">
+    <div>
+        <h1 class="vc-page-title">EHR workstation</h1>
+        <p class="vc-page-subtitle">Document diagnoses and prescriptions for completed consultations.</p>
+    </div>
+    <a href="{% url 'doctor_dashboard' %}" class="btn-vc btn-vc-outline">
+        <i class="bi bi-arrow-left"></i> Back to dashboard
+    </a>
+</div>
 
 <div class="row g-4">
-    <!-- Create New EHR -->
-    <div class="col-md-5">
-        <div class="vc-card">
-            <h5 class="section-title"><i class="bi bi-plus-square me-2"></i>Create Health Record</h5>
+    <!-- ============================================================
+         LEFT: distraction-free editor
+         ============================================================ -->
+    <div class="col-xl-5">
+        <div class="vc-card ehr-editor">
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-pencil-square text-vc-primary"></i> New record</h2>
+                    <p class="vc-card-subtitle">Distraction-free clinical documentation.</p>
+                </div>
+            </div>
+
             {% if completed_without_ehr %}
-            <form method="post" action="{% url 'ehr_management' %}">
+            <form method="post" action="{% url 'ehr_management' %}" id="ehrForm" novalidate>
                 {% csrf_token %}
+
+                <!-- Appointment selector -->
                 <div class="mb-3">
-                    <label class="form-label">Select Completed Appointment</label>
-                    <select class="form-select" name="appointment_id" required>
-                        <option value="">-- Choose Appointment --</option>
+                    <label class="form-label" for="apptSelect">Completed appointment *</label>
+                    <select class="form-select" id="apptSelect" name="appointment_id" required>
+                        <option value="">Select a completed consultation</option>
                         {% for appt in completed_without_ehr %}
-                        <option value="{{ appt.appointment_id }}">
-                            {{ appt.patient.user.get_full_name|default:appt.patient.user.username }} 
-                            | {{ appt.appointment_date|date:"M d, Y" }}
-                        </option>
+                            <option value="{{ appt.appointment_id }}">
+                                {{ appt.patient.user.get_full_name|default:appt.patient.user.username }}
+                                — {{ appt.appointment_date|date:"M d, Y" }}
+                            </option>
                         {% endfor %}
                     </select>
+                    <div class="invalid-feedback">Please select an appointment.</div>
                 </div>
+
+                <!-- Diagnosis -->
                 <div class="mb-3">
-                    <label class="form-label">Diagnosis</label>
-                    <textarea class="form-control" name="diagnosis" rows="4" 
-                              placeholder="Enter clinical diagnosis..." required></textarea>
+                    <label class="form-label" for="diagnosis">
+                        <i class="bi bi-activity text-vc-primary"></i> Diagnosis *
+                    </label>
+                    <textarea class="form-control" id="diagnosis" name="diagnosis"
+                              rows="6" required minlength="5" maxlength="5000"
+                              placeholder="Enter clinical findings, observations, and diagnosis..."
+                              data-counter="diagnosisCounter"></textarea>
+                    <div class="ehr-counter" id="diagnosisCounter">0 / 5000</div>
+                    <div class="invalid-feedback">Diagnosis must be 5–5000 characters.</div>
                 </div>
+
+                <!-- Prescription -->
                 <div class="mb-3">
-                    <label class="form-label">Prescription</label>
-                    <textarea class="form-control" name="prescription" rows="4" 
-                              placeholder="Enter medications and instructions..." required></textarea>
+                    <label class="form-label" for="prescription">
+                        <i class="bi bi-capsule text-vc-secondary"></i> Prescription *
+                    </label>
+                    <textarea class="form-control" id="prescription" name="prescription"
+                              rows="6" required minlength="5" maxlength="5000"
+                              placeholder="Medications (drug, dose, frequency, duration), instructions, follow-up advice..."
+                              data-counter="prescriptionCounter"></textarea>
+                    <div class="ehr-counter" id="prescriptionCounter">0 / 5000</div>
+                    <div class="invalid-feedback">Prescription must be 5–5000 characters.</div>
                 </div>
-                <button type="submit" class="btn btn-vc-primary w-100">
-                    <i class="bi bi-save me-1"></i>Save EHR Record
+
+                <button type="submit" class="btn-vc btn-vc-primary w-100">
+                    <i class="bi bi-save"></i> Save EHR record
                 </button>
             </form>
             {% else %}
-            <p class="text-muted-vc text-center mt-3">
-                <i class="bi bi-check-circle me-1"></i>All completed appointments have EHR records.
-            </p>
+            <div class="vc-empty">
+                <i class="bi bi-check2-circle"></i>
+                <div class="title">All caught up</div>
+                <div class="subtitle">Every completed appointment has a corresponding EHR record.</div>
+            </div>
             {% endif %}
         </div>
     </div>
 
-    <!-- Existing Records -->
-    <div class="col-md-7">
+    <!-- ============================================================
+         RIGHT: existing records
+         ============================================================ -->
+    <div class="col-xl-7">
         <div class="vc-card">
-            <h5 class="section-title"><i class="bi bi-journal-medical me-2"></i>Existing Records</h5>
-            {% if existing_ehrs %}
-            {% for ehr in existing_ehrs %}
-            <div class="p-3 mb-3 rounded" style="border:1px solid var(--border-color);background:var(--bg-primary)">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <div>
-                        <strong>{{ ehr.patient.user.get_full_name|default:ehr.patient.user.username }}</strong>
-                        <br><small class="text-muted-vc">{{ ehr.appointment.appointment_date|date:"M d, Y H:i" }}</small>
-                    </div>
-                    <span class="badge-status badge-completed">EHR #{{ ehr.ehr_id }}</span>
-                </div>
-                <div class="mb-2">
-                    <span class="badge rounded-pill" style="background:rgba(14,165,233,0.15);color:var(--accent-primary);font-size:0.75rem">
-                        <i class="bi bi-activity me-1"></i>Diagnosis
-                    </span>
-                    <p class="mt-1 mb-2" style="font-size:0.9rem">{{ ehr.diagnosis }}</p>
-                </div>
+            <div class="vc-card-header">
                 <div>
-                    <span class="badge rounded-pill" style="background:rgba(16,185,129,0.15);color:var(--badge-success);font-size:0.75rem">
-                        <i class="bi bi-capsule me-1"></i>Prescription
-                    </span>
-                    <p class="mt-1 mb-0" style="font-size:0.9rem">{{ ehr.prescription }}</p>
+                    <h2 class="vc-card-title"><i class="bi bi-journal-medical text-vc-primary"></i> Saved records</h2>
+                    <p class="vc-card-subtitle">{{ existing_ehrs|length }} record{{ existing_ehrs|length|pluralize }} on file.</p>
                 </div>
+                {% if existing_ehrs %}
+                <div class="ehr-search-wrap">
+                    <input type="search" class="form-control form-control-sm" id="ehrSearch"
+                           placeholder="Search patient or diagnosis..."
+                           autocomplete="off">
+                </div>
+                {% endif %}
             </div>
-            {% endfor %}
+
+            {% if existing_ehrs %}
+            <div id="ehrList">
+                {% for ehr in existing_ehrs %}
+                <div class="ehr-record ehr-record-card mb-3"
+                     data-search="{{ ehr.patient.user.get_full_name|default:ehr.patient.user.username|lower }} {{ ehr.diagnosis|lower }}">
+                    <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="vc-user-avatar" style="width:36px;height:36px;font-size:0.85rem;">
+                                {{ ehr.patient.user.username|slice:":1"|upper }}
+                            </div>
+                            <div>
+                                <strong>{{ ehr.patient.user.get_full_name|default:ehr.patient.user.username }}</strong>
+                                <div class="text-vc-muted" style="font-size:0.75rem;">
+                                    <i class="bi bi-calendar3"></i>
+                                    {{ ehr.appointment.appointment_date|date:"M d, Y · H:i" }}
+                                </div>
+                            </div>
+                        </div>
+                        <span class="vc-pill vc-pill-completed">EHR #{{ ehr.ehr_id }}</span>
+                    </div>
+
+                    <div class="row g-2 mt-2">
+                        <div class="col-md-6">
+                            <div class="text-vc-muted mb-1"
+                                 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.05em;font-weight:700;">
+                                <i class="bi bi-activity text-vc-primary"></i> Diagnosis
+                            </div>
+                            <div style="font-size:0.85rem;line-height:1.5;white-space:pre-wrap;">{{ ehr.diagnosis }}</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="text-vc-muted mb-1"
+                                 style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.05em;font-weight:700;">
+                                <i class="bi bi-capsule text-vc-secondary"></i> Prescription
+                            </div>
+                            <div style="font-size:0.85rem;line-height:1.5;white-space:pre-wrap;">{{ ehr.prescription }}</div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <div id="ehrNoResults" class="vc-empty" style="display:none;">
+                <i class="bi bi-search"></i>
+                <div class="title">No records match your search</div>
+            </div>
             {% else %}
-            <p class="text-muted-vc text-center mt-3">No EHR records created yet.</p>
+            <div class="vc-empty">
+                <i class="bi bi-journal-x"></i>
+                <div class="title">No EHR records yet</div>
+                <div class="subtitle">Complete consultations to start documenting health records.</div>
+            </div>
             {% endif %}
         </div>
     </div>
 </div>
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+'use strict';
+(function () {
+    /* ------------------------------------------------------------------
+       Persisted draft — keeps in-progress notes alive across accidental
+       refreshes by stashing them into sessionStorage. Cleared on submit.
+       ------------------------------------------------------------------ */
+    var DRAFT_KEY = 'vc.ehr.draft.v1';
+    var ehrForm   = document.getElementById('ehrForm');
+
+    function loadDraft() {
+        if (!ehrForm) { return; }
+        try {
+            var raw = sessionStorage.getItem(DRAFT_KEY);
+            if (!raw) { return; }
+            var draft = JSON.parse(raw);
+            if (draft.appointment_id) { ehrForm.appointment_id.value = draft.appointment_id; }
+            if (draft.diagnosis)      { ehrForm.diagnosis.value = draft.diagnosis; }
+            if (draft.prescription)   { ehrForm.prescription.value = draft.prescription; }
+            updateCounters();
+        } catch (_) { /* ignore corrupt draft */ }
+    }
+    function saveDraft() {
+        if (!ehrForm) { return; }
+        try {
+            sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+                appointment_id: ehrForm.appointment_id.value,
+                diagnosis:      ehrForm.diagnosis.value,
+                prescription:   ehrForm.prescription.value
+            }));
+        } catch (_) {}
+    }
+    function clearDraft() {
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch (_) {}
+    }
+
+    /* Char counters */
+    function updateCounters() {
+        document.querySelectorAll('[data-counter]').forEach(function (textarea) {
+            var counter = document.getElementById(textarea.getAttribute('data-counter'));
+            if (!counter) { return; }
+            var len = textarea.value.length;
+            var max = parseInt(textarea.getAttribute('maxlength'), 10) || 5000;
+            counter.textContent = len + ' / ' + max;
+            counter.classList.toggle('over', len > max);
+        });
+    }
+
+    if (ehrForm) {
+        ['appointment_id', 'diagnosis', 'prescription'].forEach(function (name) {
+            var f = ehrForm.elements[name];
+            if (!f) { return; }
+            f.addEventListener('input', function () { saveDraft(); updateCounters(); });
+            f.addEventListener('change', function () { saveDraft(); });
+        });
+
+        loadDraft();
+
+        /* Submit gate — mirror EHRForm clean rules. */
+        ehrForm.addEventListener('submit', function (e) {
+            var apt   = ehrForm.appointment_id;
+            var dx    = ehrForm.diagnosis;
+            var rx    = ehrForm.prescription;
+            var ok = true;
+
+            if (!apt.value) { VC.markField(apt, false); ok = false; } else { VC.markField(apt, true); }
+            var dxLen = dx.value.trim().length;
+            if (dxLen < 5 || dxLen > 5000) { VC.markField(dx, false); ok = false; } else { VC.markField(dx, true); }
+            var rxLen = rx.value.trim().length;
+            if (rxLen < 5 || rxLen > 5000) { VC.markField(rx, false); ok = false; } else { VC.markField(rx, true); }
+
+            if (!ok) {
+                e.preventDefault();
+                VC.toast('Please complete all fields with valid clinical content.', 'warning');
+                return;
+            }
+            /* Successful submit — clear draft so a fresh page load is empty. */
+            clearDraft();
+        });
+    }
+
+    /* ------------------------------------------------------------------
+       Client-side search across saved records — pure DOM filter.
+       ------------------------------------------------------------------ */
+    var search = document.getElementById('ehrSearch');
+    var list = document.getElementById('ehrList');
+    var noResults = document.getElementById('ehrNoResults');
+    if (search && list) {
+        search.addEventListener('input', function () {
+            var q = (search.value || '').trim().toLowerCase();
+            var visible = 0;
+            list.querySelectorAll('.ehr-record').forEach(function (rec) {
+                var matches = !q || (rec.dataset.search || '').indexOf(q) !== -1;
+                rec.classList.toggle('is-hidden', !matches);
+                if (matches) { visible += 1; }
+            });
+            noResults.style.display = visible === 0 ? '' : 'none';
+        });
+    }
+}());
+</script>
 {% endblock %}

@@ -1,87 +1,143 @@
 {% extends "base.html" %}
-{% block title %}Admin Dashboard - Virtual Clinic{% endblock %}
-{% block content %}
-<h1 class="page-header"><i class="bi bi-speedometer2 me-2"></i>Admin Dashboard</h1>
+{% block title %}Command desk — Virtual Clinic Admin{% endblock %}
+{% block page_title %}Command desk{% endblock %}
 
-<!-- Analytics Grid -->
+{% block content %}
+<!-- ====================================================================
+     PAGE HEADER
+     ==================================================================== -->
+<div class="vc-page-header">
+    <div>
+        <h1 class="vc-page-title">Operations overview</h1>
+        <p class="vc-page-subtitle">Real-time pulse of your clinical network — vetting, support, and platform health.</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <span class="vc-pill vc-pill-completed"><i class="bi bi-broadcast" style="font-size:0.7rem;"></i> Live</span>
+    </div>
+</div>
+
+<!-- ====================================================================
+     KPI METRICS STRIP
+     ==================================================================== -->
 <div class="row g-3 mb-4">
-    <div class="col-6 col-md-3">
-        <div class="vc-stat-card">
-            <div class="stat-number">{{ total_doctors }}</div>
-            <div class="stat-label">Total Doctors</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="vc-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="vc-kpi-icon primary"><i class="bi bi-clipboard2-pulse"></i></div>
+                <span class="vc-pill vc-pill-default">Total</span>
+            </div>
+            <div class="vc-kpi-label">Doctors</div>
+            <div class="vc-kpi-value">{{ total_doctors }}</div>
+            <div class="vc-kpi-sub">
+                <span class="pip success">{{ approved_doctors }} active</span>
+                <span class="pip warning">{{ pending_doctors }} pending</span>
+                {% if rejected_doctors %}
+                <span class="pip danger">{{ rejected_doctors }} rejected</span>
+                {% endif %}
+            </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="vc-stat-card">
-            <div class="stat-number">{{ approved_doctors }}</div>
-            <div class="stat-label">Approved Doctors</div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="vc-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="vc-kpi-icon secondary"><i class="bi bi-people"></i></div>
+                <span class="vc-pill vc-pill-default">Total</span>
+            </div>
+            <div class="vc-kpi-label">Registered patients</div>
+            <div class="vc-kpi-value">{{ total_patients }}</div>
+            <div class="vc-kpi-sub"><i class="bi bi-shield-check"></i> All accounts active</div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="vc-stat-card">
-            <div class="stat-number">{{ total_patients }}</div>
-            <div class="stat-label">Patients</div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="vc-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="vc-kpi-icon success"><i class="bi bi-calendar-check"></i></div>
+                <span class="vc-pill vc-pill-default">All-time</span>
+            </div>
+            <div class="vc-kpi-label">Appointments</div>
+            <div class="vc-kpi-value">{{ total_appointments }}</div>
+            <div class="vc-kpi-sub">
+                <span class="pip success">{{ completed_appointments }} done</span>
+                <span class="pip warning">{{ pending_appointments }} pending</span>
+            </div>
         </div>
     </div>
-    <div class="col-6 col-md-3">
-        <div class="vc-stat-card">
-            <div class="stat-number">{{ total_appointments }}</div>
-            <div class="stat-label">Appointments</div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="vc-kpi">
+            <div class="d-flex justify-content-between align-items-start">
+                <div class="vc-kpi-icon warning"><i class="bi bi-headset"></i></div>
+                <span class="vc-pill vc-pill-default">Open</span>
+            </div>
+            <div class="vc-kpi-label">Pending complaints</div>
+            <div class="vc-kpi-value">{{ open_complaints_count }}</div>
+            <div class="vc-kpi-sub"><i class="bi bi-clock-history"></i> Awaiting your reply</div>
         </div>
     </div>
 </div>
 
-
-<!-- Specializations Summary -->
+<!-- ====================================================================
+     SPLIT WORKSPACE: Vetting Hub  +  Specializations / Distribution
+     ==================================================================== -->
 <div class="row g-4 mb-4">
-    <div class="col-md-4">
-        <div class="vc-card h-100">
-            <h5 class="section-title"><i class="bi bi-tags me-2"></i>Specializations</h5>
-            {% for spec in specializations %}
-                <div class="d-flex justify-content-between align-items-center mb-2 p-2 rounded" style="background:var(--border-color)">
-                    <span style="font-size:0.9rem;font-weight:500">{{ spec.specialization }}</span>
-                    <span class="badge rounded-pill" style="background:var(--accent-primary);color:#fff">{{ spec.count }}</span>
+    <!-- ============== LEFT: Doctor Vetting Hub ============== -->
+    <div class="col-lg-7" id="vetting">
+        <div class="vc-card">
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-shield-check text-vc-primary"></i> Doctor vetting hub</h2>
+                    <p class="vc-card-subtitle">Verify newly registered medical professionals.</p>
                 </div>
-            {% empty %}
-                <p class="text-muted-vc text-center">No specializations yet</p>
-            {% endfor %}
-        </div>
-    </div>
+                <span class="vc-pill vc-pill-pending">{{ pending_doctors }} pending</span>
+            </div>
 
-    <!-- Pending Verifications -->
-    <div class="col-md-8">
-        <div class="vc-card h-100">
-            <h5 class="section-title"><i class="bi bi-person-check me-2"></i>Pending Verifications 
-                <span class="badge rounded-pill badge-pending ms-2">{{ pending_doctors }}</span>
-            </h5>
             {% if pending_verifications %}
             <div class="table-responsive">
                 <table class="vc-table">
                     <thead>
                         <tr>
-                            <th>Doctor Name</th>
+                            <th>Doctor</th>
                             <th>Specialization</th>
+                            <th>Reg. no.</th>
                             <th>Fee</th>
-                            <th>Actions</th>
+                            <th class="text-end">Action</th>
                         </tr>
                     </thead>
                     <tbody>
                     {% for doc in pending_verifications %}
                         <tr>
-                            <td><strong>Dr. {{ doc.doctor_name }}</strong><br>
-                                <small class="text-muted-vc">{{ doc.user.email }}</small></td>
-                            <td>{{ doc.specialization }}</td>
-                            <td>₹{{ doc.consultation_fee }}</td>
                             <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="vc-user-avatar" style="width:34px;height:34px;font-size:0.85rem;">
+                                        {{ doc.doctor_name|slice:":1"|upper }}
+                                    </div>
+                                    <div>
+                                        <div style="font-weight:600;">Dr. {{ doc.doctor_name }}</div>
+                                        <div class="text-vc-muted" style="font-size:0.75rem;">{{ doc.user.email }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><span class="vc-pill vc-pill-default">{{ doc.specialization }}</span></td>
+                            <td><code style="font-size:0.78rem;color:var(--vc-text-muted);">{{ doc.registration_number|default:"—" }}</code></td>
+                            <td><strong>&#8377;{{ doc.consultation_fee }}</strong></td>
+                            <td class="text-end">
                                 <form method="post" action="{% url 'verify_doctor' doc.doctor_id %}" class="d-inline">
                                     {% csrf_token %}
                                     <input type="hidden" name="action" value="approve">
-                                    <button type="submit" class="btn btn-vc-success btn-sm"><i class="bi bi-check-lg"></i></button>
+                                    <button type="submit" class="btn-vc btn-vc-success btn-vc-sm"
+                                            data-confirm="Approve Dr. {{ doc.doctor_name }}?">
+                                        <i class="bi bi-check2"></i> Approve
+                                    </button>
                                 </form>
                                 <form method="post" action="{% url 'verify_doctor' doc.doctor_id %}" class="d-inline ms-1">
                                     {% csrf_token %}
                                     <input type="hidden" name="action" value="reject">
-                                    <button type="submit" class="btn btn-vc-danger btn-sm"><i class="bi bi-x-lg"></i></button>
+                                    <button type="submit" class="btn-vc btn-vc-danger btn-vc-sm"
+                                            data-confirm="Reject Dr. {{ doc.doctor_name }}?">
+                                        <i class="bi bi-x-lg"></i> Reject
+                                    </button>
                                 </form>
                             </td>
                         </tr>
@@ -90,55 +146,398 @@
                 </table>
             </div>
             {% else %}
-                <p class="text-muted-vc text-center mt-3"><i class="bi bi-check-all me-1"></i>No pending verifications</p>
+            <div class="vc-empty">
+                <i class="bi bi-check2-all"></i>
+                <div class="title">No pending verifications</div>
+                <div class="subtitle">All registered doctors have been processed.</div>
+            </div>
             {% endif %}
         </div>
     </div>
-</div>
 
+    <!-- ============== RIGHT: Specializations + Distribution ============== -->
+    <div class="col-lg-5">
+        <!-- Specialization CRUD -->
+        <div class="vc-card mb-4" id="specializations">
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-bookmarks text-vc-secondary"></i> Specializations</h2>
+                    <p class="vc-card-subtitle">Configure supported medical specialities.</p>
+                </div>
+                <button type="button" class="btn-vc btn-vc-secondary btn-vc-sm"
+                        data-bs-toggle="modal" data-bs-target="#specCreateModal">
+                    <i class="bi bi-plus-lg"></i> Add
+                </button>
+            </div>
 
-<!-- Complaints & Feedback Row -->
-<div class="row g-4">
-    <!-- Help Desk Ticket Panel -->
-    <div class="col-md-7">
+            {% if active_specializations %}
+            <div class="table-responsive">
+                <table class="vc-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Status</th>
+                            <th>Doctors</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for spec in active_specializations %}
+                        <tr>
+                            <td>
+                                <div style="font-weight:600;">{{ spec.name }}</div>
+                                {% if spec.description %}
+                                <div class="text-vc-muted" style="font-size:0.75rem;">{{ spec.description }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if spec.is_active %}
+                                    <span class="vc-pill vc-pill-completed">Active</span>
+                                {% else %}
+                                    <span class="vc-pill vc-pill-default">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% with hit=0 %}
+                                    {% for s in specializations %}
+                                        {% if s.specialization == spec.name %}
+                                            <span class="vc-pill vc-pill-default">{{ s.count }}</span>
+                                        {% endif %}
+                                    {% empty %}
+                                        <span class="text-vc-muted">0</span>
+                                    {% endfor %}
+                                {% endwith %}
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn-vc btn-vc-ghost btn-vc-sm spec-edit-btn"
+                                        data-id="{{ spec.specialization_id }}"
+                                        data-name="{{ spec.name }}"
+                                        data-description="{{ spec.description }}"
+                                        data-bs-toggle="modal" data-bs-target="#specEditModal" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <form method="post" action="{% url 'manage_specializations' %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="toggle">
+                                    <input type="hidden" name="specialization_id" value="{{ spec.specialization_id }}">
+                                    <button type="submit" class="btn-vc btn-vc-ghost btn-vc-sm"
+                                            title="{% if spec.is_active %}Deactivate{% else %}Activate{% endif %}">
+                                        <i class="bi {% if spec.is_active %}bi-toggle-on text-success{% else %}bi-toggle-off text-vc-muted{% endif %}"></i>
+                                    </button>
+                                </form>
+                                <form method="post" action="{% url 'manage_specializations' %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="specialization_id" value="{{ spec.specialization_id }}">
+                                    <button type="submit" class="btn-vc btn-vc-ghost btn-vc-sm"
+                                            data-confirm="Delete '{{ spec.name }}'?" title="Delete">
+                                        <i class="bi bi-trash3 text-danger"></i>
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="vc-empty">
+                <i class="bi bi-bookmark-plus"></i>
+                <div class="title">No specializations yet</div>
+                <div class="subtitle">Add the first one to populate doctor sign-up.</div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Distribution chart -->
         <div class="vc-card">
-            <h5 class="section-title"><i class="bi bi-exclamation-triangle me-2"></i>Open Complaints</h5>
-            {% if open_complaints %}
-            {% for complaint in open_complaints %}
-                <div class="p-3 mb-3 rounded" style="border:1px solid var(--border-color);background:var(--bg-primary)">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <strong style="font-size:0.9rem">{{ complaint.patient.user.get_full_name|default:complaint.patient.user.username }}</strong>
-                        <small class="text-muted-vc">{{ complaint.complaint_date }}</small>
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-pie-chart text-vc-primary"></i> Active distribution</h2>
+                    <p class="vc-card-subtitle">Approved doctors per specialty.</p>
+                </div>
+            </div>
+            {% if specializations %}
+                {% for spec in specializations %}
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span style="font-size:0.85rem;font-weight:500;">{{ spec.specialization }}</span>
+                    <div class="d-flex align-items-center gap-2" style="flex:1;max-width:60%;margin-left:1rem;">
+                        <div style="flex:1;height:6px;background:var(--vc-surface-2);border-radius:3px;overflow:hidden;">
+                            <div style="height:100%;width:{% widthratio spec.count approved_doctors 100 %}%;background:linear-gradient(90deg,var(--vc-primary),var(--vc-secondary));"></div>
+                        </div>
+                        <span class="vc-pill vc-pill-default" style="min-width:32px;justify-content:center;">{{ spec.count }}</span>
                     </div>
-                    <p style="font-size:0.9rem;margin-bottom:0.75rem">{{ complaint.complaint_text }}</p>
-                    <form method="post" action="{% url 'reply_complaint' complaint.complaint_id %}" class="d-flex gap-2">
-                        {% csrf_token %}
-                        <input type="text" class="form-control form-control-sm" name="reply_text" placeholder="Type your reply..." required>
-                        <button type="submit" class="btn btn-vc-primary btn-sm"><i class="bi bi-reply me-1"></i>Reply</button>
-                    </form>
                 </div>
-            {% endfor %}
+                {% endfor %}
             {% else %}
-                <p class="text-muted-vc text-center"><i class="bi bi-check-circle me-1"></i>No open complaints</p>
-            {% endif %}
-        </div>
-    </div>
-
-    <!-- System Feedback Stream -->
-    <div class="col-md-5">
-        <div class="vc-card">
-            <h5 class="section-title"><i class="bi bi-chat-square-text me-2"></i>System Feedback</h5>
-            {% if recent_feedback %}
-            {% for fb in recent_feedback %}
-                <div class="p-2 mb-2 rounded" style="border-left:3px solid var(--accent-primary);padding-left:1rem!important;background:var(--bg-primary)">
-                    <small class="text-muted-vc d-block">{{ fb.patient.user.get_full_name|default:fb.patient.user.username }} &bull; {{ fb.feedback_date }}</small>
-                    <p class="mb-0" style="font-size:0.9rem">{{ fb.feedback_text }}</p>
-                </div>
-            {% endfor %}
-            {% else %}
-                <p class="text-muted-vc text-center">No feedback received yet</p>
+                <p class="text-vc-muted text-center my-3" style="font-size:0.85rem;">No active doctors yet.</p>
             {% endif %}
         </div>
     </div>
 </div>
+
+<!-- ====================================================================
+     COMPLAINT MANAGEMENT CENTER
+     ==================================================================== -->
+<div class="row g-4 mb-4" id="complaints">
+    <div class="col-12">
+        <div class="vc-card">
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-headset text-vc-primary"></i> Complaint management center</h2>
+                    <p class="vc-card-subtitle">Open tickets awaiting administrator response.</p>
+                </div>
+                <span class="vc-pill vc-pill-pending">{{ open_complaints_count }} open</span>
+            </div>
+
+            {% if open_complaints %}
+            <div class="table-responsive">
+                <table class="vc-table">
+                    <thead>
+                        <tr>
+                            <th>Patient</th>
+                            <th>Filed</th>
+                            <th>Complaint</th>
+                            <th class="text-end">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for c in open_complaints %}
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <div class="vc-user-avatar" style="width:30px;height:30px;font-size:0.78rem;">
+                                        {{ c.patient.user.username|slice:":1"|upper }}
+                                    </div>
+                                    <div>
+                                        <div style="font-weight:600;font-size:0.85rem;">{{ c.patient.user.get_full_name|default:c.patient.user.username }}</div>
+                                        <div class="text-vc-muted" style="font-size:0.72rem;">#{{ c.complaint_id }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td><span class="text-vc-muted">{{ c.complaint_date|date:"M d, Y" }}</span></td>
+                            <td style="max-width:380px;">
+                                <div style="white-space:normal;font-size:0.85rem;">{{ c.complaint_text }}</div>
+                            </td>
+                            <td class="text-end">
+                                <button type="button" class="btn-vc btn-vc-primary btn-vc-sm reply-btn"
+                                        data-id="{{ c.complaint_id }}"
+                                        data-patient="{{ c.patient.user.get_full_name|default:c.patient.user.username }}"
+                                        data-text="{{ c.complaint_text }}"
+                                        data-bs-toggle="modal" data-bs-target="#replyModal">
+                                    <i class="bi bi-reply"></i> Reply
+                                </button>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="vc-empty">
+                <i class="bi bi-emoji-smile"></i>
+                <div class="title">Inbox zero</div>
+                <div class="subtitle">No open complaints — keep up the great work.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ====================================================================
+     FEEDBACK STREAM
+     ==================================================================== -->
+<div class="row g-4" id="feedback">
+    <div class="col-12">
+        <div class="vc-card">
+            <div class="vc-card-header">
+                <div>
+                    <h2 class="vc-card-title"><i class="bi bi-chat-square-quote text-vc-secondary"></i> System feedback stream</h2>
+                    <p class="vc-card-subtitle">Latest patient sentiments about the platform.</p>
+                </div>
+            </div>
+            {% if recent_feedback %}
+            <div class="row g-3">
+                {% for fb in recent_feedback %}
+                <div class="col-md-6 col-xl-4">
+                    <div class="p-3 h-100"
+                         style="background:var(--vc-surface-2);border-radius:var(--vc-radius);border-left:3px solid var(--vc-secondary);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <strong style="font-size:0.85rem;">{{ fb.patient.user.get_full_name|default:fb.patient.user.username }}</strong>
+                            <small class="text-vc-muted">{{ fb.feedback_date|date:"M d" }}</small>
+                        </div>
+                        <p class="mb-0" style="font-size:0.85rem;line-height:1.5;color:var(--vc-text);">{{ fb.feedback_text }}</p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="vc-empty">
+                <i class="bi bi-inbox"></i>
+                <div class="title">No feedback yet</div>
+                <div class="subtitle">Patient testimonials will appear here.</div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- ====================================================================
+     MODALS
+     ==================================================================== -->
+
+<!-- Specialization create -->
+<div class="modal fade" id="specCreateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="{% url 'manage_specializations' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create">
+                <input type="hidden" name="is_active" value="True">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-plus-circle text-vc-primary me-2"></i>Add specialization</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="specName">Name *</label>
+                        <input type="text" name="name" id="specName" class="form-control"
+                               placeholder="e.g. Cardiology" required maxlength="80">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="specDesc">Description</label>
+                        <textarea name="description" id="specDesc" class="form-control" rows="2"
+                                  maxlength="255" placeholder="Optional short description"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-vc btn-vc-outline" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-vc btn-vc-primary"><i class="bi bi-check-lg"></i> Create</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Specialization edit -->
+<div class="modal fade" id="specEditModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" action="{% url 'manage_specializations' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="update">
+                <input type="hidden" name="specialization_id" id="specEditId">
+                <input type="hidden" name="is_active" value="True">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-pencil text-vc-primary me-2"></i>Edit specialization</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label" for="specEditName">Name *</label>
+                        <input type="text" name="name" id="specEditName" class="form-control" required maxlength="80">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="specEditDesc">Description</label>
+                        <textarea name="description" id="specEditDesc" class="form-control" rows="2" maxlength="255"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-vc btn-vc-outline" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-vc btn-vc-primary"><i class="bi bi-save"></i> Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Complaint reply -->
+<div class="modal fade" id="replyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <form method="post" id="replyForm">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-reply text-vc-primary me-2"></i>Reply to complaint</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3 p-3"
+                         style="background:var(--vc-surface-2);border-radius:var(--vc-radius-sm);border-left:3px solid var(--vc-warning);">
+                        <div class="text-vc-muted mb-1" style="font-size:0.75rem;">From <strong id="replyPatient" class="text-vc-primary"></strong></div>
+                        <div id="replyText" style="font-size:0.85rem;line-height:1.5;"></div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="replyTextarea">Your response *</label>
+                        <textarea name="reply_text" id="replyTextarea" class="form-control" rows="4"
+                                  placeholder="Type a clear, empathetic response..."
+                                  required minlength="5" maxlength="500"></textarea>
+                        <div class="invalid-feedback">Reply must be 5–500 characters.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-vc btn-vc-outline" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn-vc btn-vc-primary"><i class="bi bi-send"></i> Send reply</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+'use strict';
+(function () {
+    /* Confirm dialog for destructive actions. */
+    document.querySelectorAll('[data-confirm]').forEach(function (el) {
+        el.addEventListener('click', function (e) {
+            var msg = el.getAttribute('data-confirm');
+            if (!window.confirm(msg)) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, true);
+    });
+
+    /* Specialization edit — hydrate modal fields from data-* attrs. */
+    document.querySelectorAll('.spec-edit-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            document.getElementById('specEditId').value          = btn.dataset.id;
+            document.getElementById('specEditName').value        = btn.dataset.name;
+            document.getElementById('specEditDesc').value        = btn.dataset.description || '';
+        });
+    });
+
+    /* Complaint reply — point form action at the right complaint and
+       inject the patient name + complaint text into the modal preview. */
+    var replyButtons = document.querySelectorAll('.reply-btn');
+    var replyForm    = document.getElementById('replyForm');
+    var replyPatient = document.getElementById('replyPatient');
+    var replyText    = document.getElementById('replyText');
+    var replyArea    = document.getElementById('replyTextarea');
+
+    replyButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var id = btn.dataset.id;
+            replyPatient.textContent = btn.dataset.patient;
+            replyText.textContent = btn.dataset.text;
+            replyForm.action = '/admin/complaints/reply/' + id + '/';
+            replyArea.value = '';
+            VC.markField(replyArea, true, '');
+        });
+    });
+
+    /* Live validation on the reply textarea. */
+    replyForm.addEventListener('submit', function (e) {
+        var v = (replyArea.value || '').trim();
+        if (v.length < 5 || v.length > 500) {
+            e.preventDefault();
+            VC.markField(replyArea, false, 'Reply must be 5–500 characters.');
+            VC.toast('Reply must be between 5 and 500 characters.', 'warning');
+        }
+    });
+}());
+</script>
 {% endblock %}

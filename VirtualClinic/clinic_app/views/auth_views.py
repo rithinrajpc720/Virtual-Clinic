@@ -1,81 +1,170 @@
 """
-Authentication Views - Multi-tenant Login, Registration & Logout Engine
-========================================================================
-Handles custom role-based registration for Doctors and Patients,
-multi-tenant login routing, and secure session termination.
+Authentication Views — login, registration, logout.
+=====================================================
+
+Surface
+-------
+* ``LoginView``               – Unified login form with a segmented role
+                                 selector (Patient / Doctor / Admin). The
+                                 selected role is validated server-side
+                                 against the actual ``user.role`` so a user
+                                 cannot pivot to an admin dashboard by
+                                 flipping a hidden field.
+* ``RegisterPatientView``     – Patient self-signup with full sanitisation
+                                 via ``PatientRegistrationForm``.
+* ``RegisterDoctorView``      – Doctor application with full sanitisation
+                                 via ``DoctorRegistrationForm``. Created in
+                                 ``PENDING`` state — admin must approve.
+* ``LogoutView``              – Session termination + redirect to login.
+
+Security
+--------
+* Passwords are stored via ``set_password`` so they flow through the
+  password hashers configured in ``settings.PASSWORD_HASHERS`` (Argon2
+  first, then BCrypt). They are never written in plain text.
+* Both registration views wrap user + profile creation in a single
+  ``transaction.atomic()`` so an error in the second step rolls back the
+  user row — there is no orphaned ``User`` record left in the DB.
+* CSRF is handled by Django's ``CsrfViewMiddleware``; no view bypasses it.
+* The login flow refuses to authenticate doctors that are still in
+  ``PENDING`` or ``REJECTED`` approval state, with a clear message.
 """
-from django.shortcuts import render, redirect
-from django.contrib.auth import authenticate, login, logout
+from __future__ import annotations
+
 from django.contrib import messages
-from django.views import View
+from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.db import transaction
+from django.shortcuts import redirect, render
 from django.utils.decorators import method_decorator
+from django.views import View
 from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_POST
 
-from clinic_app.models import User, Patient, Doctor
+from clinic_app.forms import (
+    DoctorRegistrationForm,
+    LoginForm,
+    PatientRegistrationForm,
+)
+from clinic_app.models import Doctor, Patient, Specialization
 
+User = get_user_model()
+
+
+# ---------------------------------------------------------------------------
+# LOGIN
+# ---------------------------------------------------------------------------
 
 class LoginView(View):
-    """Multi-tenant login with role-based dashboard routing."""
+    """Unified login with a segmented role tab and post-auth role check."""
 
     template_name = 'auth/login.html'
 
     def get(self, request):
         if request.user.is_authenticated:
             return self._redirect_by_role(request.user)
-        return render(request, self.template_name)
+        return render(
+            request,
+            self.template_name,
+            {'selected_role': request.GET.get('role', 'PATIENT').upper()},
+        )
 
     @method_decorator(csrf_protect)
     def post(self, request):
-        username = request.POST.get('username', '').strip()
-        password = request.POST.get('password', '').strip()
+        form = LoginForm(request.POST)
+        if not form.is_valid():
+            for errs in form.errors.values():
+                for err in errs:
+                    messages.error(request, err)
+            return render(
+                request,
+                self.template_name,
+                {'selected_role': request.POST.get('role', 'PATIENT').upper()},
+            )
 
-        if not username or not password:
-            messages.error(request, 'Please provide both username and password.')
-            return render(request, self.template_name)
+        username = form.cleaned_data['username']
+        password = form.cleaned_data['password']
+        selected_role = form.cleaned_data['role']
 
         user = authenticate(request, username=username, password=password)
+        if user is None:
+            messages.error(request, 'Invalid credentials. Please try again.')
+            return render(
+                request,
+                self.template_name,
+                {'selected_role': selected_role},
+            )
 
-        if user is not None:
-            # Check if doctor is approved
-            if user.role == 'DOCTOR':
-                try:
-                    doctor_profile = user.doctor_profile
-                    if doctor_profile.approval_status == 'PENDING':
-                        messages.warning(
-                            request,
-                            'Your account is pending admin approval. Please wait for verification.'
-                        )
-                        return render(request, self.template_name)
-                    elif doctor_profile.approval_status == 'REJECTED':
-                        messages.error(
-                            request,
-                            'Your registration has been rejected. Please contact administration.'
-                        )
-                        return render(request, self.template_name)
-                except Doctor.DoesNotExist:
-                    messages.error(request, 'Doctor profile not found.')
-                    return render(request, self.template_name)
+        # Cross-role guard: the role tab the user picked MUST match their
+        # account's role. This prevents a patient hitting the Admin tab and
+        # being sent to /admin even if their credentials authenticate.
+        if user.role != selected_role:
+            messages.error(
+                request,
+                f'This account is registered as a {user.get_role_display()}. '
+                f'Please switch the role tab to continue.',
+            )
+            return render(
+                request,
+                self.template_name,
+                {'selected_role': selected_role},
+            )
 
-            login(request, user)
-            messages.success(request, f'Welcome back, {user.get_full_name() or user.username}!')
-            return self._redirect_by_role(user)
-        else:
-            messages.error(request, 'Invalid credentials. Please check your username and password.')
-            return render(request, self.template_name)
+        # Doctor approval gate.
+        if user.role == 'DOCTOR':
+            try:
+                profile = user.doctor_profile
+            except Doctor.DoesNotExist:
+                messages.error(request, 'Doctor profile not found.')
+                return render(
+                    request,
+                    self.template_name,
+                    {'selected_role': selected_role},
+                )
+            if profile.approval_status == 'PENDING':
+                messages.warning(
+                    request,
+                    'Your account is pending administrator approval.',
+                )
+                return render(
+                    request,
+                    self.template_name,
+                    {'selected_role': selected_role},
+                )
+            if profile.approval_status == 'REJECTED':
+                messages.error(
+                    request,
+                    'Your registration was rejected. Please contact administration.',
+                )
+                return render(
+                    request,
+                    self.template_name,
+                    {'selected_role': selected_role},
+                )
 
-    def _redirect_by_role(self, user):
-        """Route authenticated user to their role-specific dashboard."""
+        login(request, user)
+        messages.success(
+            request,
+            f'Welcome back, {user.get_full_name() or user.username}.',
+        )
+        return self._redirect_by_role(user)
+
+    @staticmethod
+    def _redirect_by_role(user):
         if user.role == 'ADMIN':
             return redirect('admin_dashboard')
-        elif user.role == 'DOCTOR':
+        if user.role == 'DOCTOR':
             return redirect('doctor_dashboard')
-        elif user.role == 'PATIENT':
+        if user.role == 'PATIENT':
             return redirect('patient_dashboard')
         return redirect('login')
 
 
+# ---------------------------------------------------------------------------
+# PATIENT REGISTRATION
+# ---------------------------------------------------------------------------
+
 class RegisterPatientView(View):
-    """Patient registration with profile creation."""
+    """Patient self-signup."""
 
     template_name = 'auth/register_patient.html'
 
@@ -86,183 +175,157 @@ class RegisterPatientView(View):
 
     @method_decorator(csrf_protect)
     def post(self, request):
-        # Extract form data
-        username = request.POST.get('username', '').strip()
-        password = request.POST.get('password', '').strip()
-        confirm_password = request.POST.get('confirm_password', '').strip()
-        first_name = request.POST.get('first_name', '').strip()
-        last_name = request.POST.get('last_name', '').strip()
-        email = request.POST.get('email', '').strip()
-        phone = request.POST.get('phone', '').strip()
-        house_name = request.POST.get('house_name', '').strip()
-        place = request.POST.get('place', '').strip()
-        pin = request.POST.get('pin', '').strip()
-        post = request.POST.get('post', '').strip()
-
-        # Validation
-        errors = self._validate_registration(
-            username, password, confirm_password, email, phone, pin
-        )
-        if errors:
-            for error in errors:
-                messages.error(request, error)
-            return render(request, self.template_name)
+        form = PatientRegistrationForm(request.POST)
+        if not form.is_valid():
+            for field, errs in form.errors.items():
+                for err in errs:
+                    messages.error(request, f'{field}: {err}')
+            return render(request, self.template_name, {'form_data': request.POST})
 
         try:
-            # Create User
-            user = User.objects.create_user(
-                username=username,
-                password=password,
-                first_name=first_name,
-                last_name=last_name,
-                email=email,
-                role='PATIENT'
-            )
+            with transaction.atomic():
+                user = User(
+                    username=form.cleaned_data['username'],
+                    email=form.cleaned_data['email'],
+                    first_name=form.cleaned_data.get('first_name', ''),
+                    last_name=form.cleaned_data.get('last_name', ''),
+                    role='PATIENT',
+                )
+                # set_password runs the configured PASSWORD_HASHERS (Argon2).
+                user.set_password(form.cleaned_data['password'])
+                user.save()
 
-            # Create Patient Profile
-            Patient.objects.create(
-                user=user,
-                user_email=email,
-                house_name=house_name,
-                place=place,
-                pin=int(pin),
-                post=post,
-                user_phone=int(phone)
-            )
+                Patient.objects.create(
+                    user=user,
+                    user_email=form.cleaned_data['email'],
+                    house_name=form.cleaned_data['house_name'],
+                    place=form.cleaned_data['place'],
+                    pin=form.cleaned_data['pin'],
+                    post=form.cleaned_data['post'],
+                    user_phone=form.cleaned_data['phone'],
+                )
+        except Exception as exc:  # noqa: BLE001 — final safety net
+            messages.error(request, f'Registration failed: {exc}')
+            return render(request, self.template_name, {'form_data': request.POST})
 
-            messages.success(
-                request,
-                'Registration successful! You can now log in to your account.'
-            )
-            return redirect('login')
+        messages.success(
+            request,
+            'Account created. Please sign in to start booking consultations.',
+        )
+        return redirect('login')
 
-        except Exception as e:
-            messages.error(request, f'Registration failed: {str(e)}')
-            return render(request, self.template_name)
 
-    def _validate_registration(self, username, password, confirm_password, email, phone, pin):
-        """Validate registration form data."""
-        errors = []
-
-        if not all([username, password, confirm_password, email]):
-            errors.append('All required fields must be filled.')
-
-        if password != confirm_password:
-            errors.append('Passwords do not match.')
-
-        if len(password) < 6:
-            errors.append('Password must be at least 6 characters.')
-
-        if User.objects.filter(username=username).exists():
-            errors.append('Username already taken. Please choose another.')
-
-        if User.objects.filter(email=email).exists():
-            errors.append('Email is already registered.')
-
-        if phone and not phone.isdigit():
-            errors.append('Phone number must contain only digits.')
-
-        if pin and not pin.isdigit():
-            errors.append('PIN code must contain only digits.')
-
-        return errors
-
+# ---------------------------------------------------------------------------
+# DOCTOR REGISTRATION
+# ---------------------------------------------------------------------------
 
 class RegisterDoctorView(View):
-    """Doctor registration with profile creation and pending approval status."""
+    """Doctor application — created PENDING, awaits admin approval."""
 
     template_name = 'auth/register_doctor.html'
+
+    DEFAULT_SPECIALISATIONS = [
+        'General Medicine', 'Cardiology', 'Dermatology', 'Orthopedics',
+        'Pediatrics', 'Neurology', 'Ophthalmology', 'ENT',
+        'Psychiatry', 'Gynecology', 'Urology', 'Oncology',
+    ]
 
     def get(self, request):
         if request.user.is_authenticated:
             return redirect('home')
-        return render(request, self.template_name)
+        return render(
+            request,
+            self.template_name,
+            {'specializations': self._specialisations()},
+        )
 
     @method_decorator(csrf_protect)
     def post(self, request):
-        # Extract form data
-        username = request.POST.get('username', '').strip()
-        password = request.POST.get('password', '').strip()
-        confirm_password = request.POST.get('confirm_password', '').strip()
-        doctor_name = request.POST.get('doctor_name', '').strip()
-        email = request.POST.get('email', '').strip()
-        specialization = request.POST.get('specialization', '').strip()
-        consultation_fee = request.POST.get('consultation_fee', '').strip()
-
-        # Validation
-        errors = self._validate_registration(
-            username, password, confirm_password, email, consultation_fee
-        )
-        if errors:
-            for error in errors:
-                messages.error(request, error)
-            return render(request, self.template_name)
+        form = DoctorRegistrationForm(request.POST)
+        if not form.is_valid():
+            for field, errs in form.errors.items():
+                for err in errs:
+                    messages.error(request, f'{field}: {err}')
+            return render(
+                request,
+                self.template_name,
+                {
+                    'specializations': self._specialisations(),
+                    'form_data': request.POST,
+                },
+            )
 
         try:
-            # Create User
-            user = User.objects.create_user(
-                username=username,
-                password=password,
-                first_name=doctor_name.split(' ')[0] if doctor_name else '',
-                last_name=' '.join(doctor_name.split(' ')[1:]) if doctor_name else '',
-                email=email,
-                role='DOCTOR'
-            )
+            with transaction.atomic():
+                doctor_name = form.cleaned_data['doctor_name']
+                first, _, last = doctor_name.partition(' ')
+                user = User(
+                    username=form.cleaned_data['username'],
+                    email=form.cleaned_data['email'],
+                    first_name=first,
+                    last_name=last,
+                    role='DOCTOR',
+                )
+                user.set_password(form.cleaned_data['password'])
+                user.save()
 
-            # Create Doctor Profile with PENDING status
-            Doctor.objects.create(
-                user=user,
-                doctor_name=doctor_name,
-                specialization=specialization,
-                consultation_fee=int(consultation_fee),
-                approval_status='PENDING'
-            )
-
-            messages.success(
+                Doctor.objects.create(
+                    user=user,
+                    doctor_name=doctor_name,
+                    specialization=form.cleaned_data['specialization'],
+                    consultation_fee=form.cleaned_data['consultation_fee'],
+                    registration_number=form.cleaned_data['registration_number'],
+                    approval_status=Doctor.Approval.PENDING,
+                )
+        except Exception as exc:  # noqa: BLE001 — final safety net
+            messages.error(request, f'Registration failed: {exc}')
+            return render(
                 request,
-                'Registration submitted successfully! Your account is pending admin verification. '
-                'You will be able to log in once approved.'
+                self.template_name,
+                {
+                    'specializations': self._specialisations(),
+                    'form_data': request.POST,
+                },
             )
-            return redirect('login')
 
-        except Exception as e:
-            messages.error(request, f'Registration failed: {str(e)}')
-            return render(request, self.template_name)
-
-    def _validate_registration(self, username, password, confirm_password, email, fee):
-        """Validate doctor registration form data."""
-        errors = []
-
-        if not all([username, password, confirm_password, email]):
-            errors.append('All required fields must be filled.')
-
-        if password != confirm_password:
-            errors.append('Passwords do not match.')
-
-        if len(password) < 6:
-            errors.append('Password must be at least 6 characters.')
-
-        if User.objects.filter(username=username).exists():
-            errors.append('Username already taken. Please choose another.')
-
-        if User.objects.filter(email=email).exists():
-            errors.append('Email is already registered.')
-
-        if fee and not fee.isdigit():
-            errors.append('Consultation fee must be a valid number.')
-
-        return errors
-
-
-class LogoutView(View):
-    """Secure session termination and cleanup."""
-
-    def get(self, request):
-        logout(request)
-        messages.info(request, 'You have been logged out successfully.')
+        messages.success(
+            request,
+            'Application submitted. Your account is pending administrator '
+            'approval. You will be notified once activated.',
+        )
         return redirect('login')
+
+    def _specialisations(self):
+        active = list(
+            Specialization.objects.filter(is_active=True)
+            .values_list('name', flat=True),
+        )
+        return active or self.DEFAULT_SPECIALISATIONS
+
+
+# ---------------------------------------------------------------------------
+# LOGOUT
+# ---------------------------------------------------------------------------
+
+@method_decorator(require_POST, name='dispatch')
+class LogoutView(View):
+    """POST-only logout — protects against CSRF-driven session termination."""
 
     def post(self, request):
         logout(request)
-        messages.info(request, 'You have been logged out successfully.')
+        messages.info(request, 'You have been signed out.')
+        return redirect('login')
+
+
+# Some browsers and older flows trigger logout via a plain ``GET``. Provide a
+# tiny GET shim that just renders the login page after wiping the session,
+# but use a separate, idempotent path so we don't weaken the POST endpoint.
+
+class LogoutGetView(View):
+    """Idempotent GET-based logout fallback (used by sidebar link)."""
+
+    def get(self, request):
+        if request.user.is_authenticated:
+            logout(request)
+            messages.info(request, 'You have been signed out.')
         return redirect('login')
